@@ -24,6 +24,12 @@
       "matchPackageNames": "freikin/dawarich",
       "allowedVersions": "!/0.36.3/"
     },
+    // Tandoor: 2.7.7 locks logged-out users in a login redirect loop
+    // (https://github.com/TandoorRecipes/recipes/issues/4964). Drop once a fixed release is out.
+    {
+      "matchPackageNames": "vabene1111/recipes",
+      "allowedVersions": "!/^2\\.7\\.7$/"
+    },
     // Lidarr: version history is a mess... Ignore higher semver that are oddly very old versions actually?
     {
       "matchPackageNames": "lscr.io/linuxserver/lidarr",
