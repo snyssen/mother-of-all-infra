@@ -64,6 +64,7 @@
     ./compose/matrix/default.nix
     ./compose/garage/default.nix
     ./compose/unifi/default.nix
+    ./compose/forgejo/default.nix
     ./backrest.nix
     ./syncthing.nix
     ./restore-hold.nix

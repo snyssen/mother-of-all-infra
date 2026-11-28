@@ -53,6 +53,7 @@ services:
       - PG_PASSWORD_MATRIX_META
       - PG_PASSWORD_PEERTUBE
       - PG_PASSWORD_AUDIOMUSE
+      - PG_PASSWORD_FORGEJO
 
   postgres_backups:
     image: prodrigestivill/postgres-backup-local:18@sha256:f70742ebe42b2277689b028d1fd15aa80f77cffa01da163cc9f85a6ff1866e7f

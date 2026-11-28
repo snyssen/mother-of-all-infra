@@ -242,7 +242,7 @@
       # these. Every group named here already exists — see lldap-bootstrap/group-configs/.
       authorization_policies:
         # The admin tools that log in through OIDC rather than forwardAuth: Grafana,
-        # pgAdmin and CrowdSec's web UI. Same group and factor as the forwardAuth admin
+        # pgAdmin, CrowdSec's web UI and Forgejo. Same group and factor as the forwardAuth admin
         # rule in access_control above.
         sysadmin_policy:
           default_policy: deny
@@ -416,6 +416,24 @@
             - groups
             - email
           userinfo_signed_response_alg: none
+        # The callback path ends in the auth source's name, `authelia`, as
+        # forgejo-bootstrap creates it (compose/forgejo). client_secret_basic because
+        # Forgejo's OIDC library (goth) leaves golang.org/x/oauth2 to auto-detect, which
+        # tries Basic first. `groups` comes from the userinfo endpoint, which goth
+        # reads; `sysadmin` in it is what makes the account a Forgejo admin.
+        - client_name: Forgejo
+          client_id: "${config.sops.placeholder."compose-stacks/forgejo/oidc/client_id"}"
+          client_secret: "${config.sops.placeholder."compose-stacks/forgejo/oidc/client_secret_hash"}"
+          authorization_policy: sysadmin_policy
+          redirect_uris:
+            - "https://git.${config.domains.main}/user/oauth2/authelia/callback"
+          scopes:
+            - openid
+            - profile
+            - groups
+            - email
+          userinfo_signed_response_alg: none
+          token_endpoint_auth_method: client_secret_basic
         # Three redirect URIs, not one: besides the two web routes, `app.immich://` is
         # the mobile app's custom URL scheme. Dropping it breaks phone login only, and
         # silently — the web UI keeps working, so it would not show up in testing here.

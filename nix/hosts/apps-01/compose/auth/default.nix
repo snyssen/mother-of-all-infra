@@ -166,6 +166,7 @@ in
       ../../data/common.yaml
       ../../data/crowdsec.yaml
       ../../data/dawarich.yaml
+      ../../data/forgejo.yaml
       ../../data/immich.yaml
       ../../data/matrix.yaml
       ../../data/nextcloud.yaml

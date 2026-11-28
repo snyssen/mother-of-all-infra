@@ -1,0 +1,45 @@
+# gickup: turn every GitHub repo snyssen owns into a Forgejo pull mirror. Run by the
+# forgejo-gickup timer (default.nix), so there is no `cron:` here. With `cron:` set,
+# gickup would schedule itself and never exit.
+#
+# Each run lists the repos on GitHub, creates a mirror for any that is missing and
+# triggers a sync of the others. Forgejo then keeps pulling on its own every
+# `mirrorinterval`. gickup never deletes anything in Forgejo, so a repo deleted on
+# GitHub keeps its mirror, and mirrors added by hand in Forgejo (New migration ->
+# "This repository will be a mirror") are left alone.
+#
+# Mirrors copy git data, the wiki and LFS objects, not issues or pull requests.
+#
+# Token rotation: Forgejo stores the GitHub token inside each mirror's remote when the
+# mirror is created, and gickup never updates it. After changing the token, update it
+# in each mirror's Settings -> Mirror settings, or delete the mirrors and let the next
+# run recreate them.
+source:
+  github:
+    # A fine-grained token whose resource owner is snyssen, with read access to
+    # contents and metadata on all repositories. Such a token cannot see org-owned
+    # repos at all.
+    - token_file: /secrets/github/token
+      # `includeorgs` keeps only repos whose owner is listed. GitHub's /user/repos also
+      # returns org repos and repos snyssen only collaborates on, and this owner filter
+      # is what drops them, independently of what the token can see.
+      includeorgs:
+        - snyssen
+      wiki: true
+      filter:
+        excludeforks: true
+destination:
+  gitea:
+    - url: http://forgejo:3000
+      token_file: /secrets/forgejo/token
+      # The local admin forgejo-bootstrap creates, and the account an Authelia login as
+      # snyssen links to.
+      user: snyssen
+      lfs: true
+      mirror:
+        # false: Forgejo pulls from GitHub itself, as a real pull mirror. true would
+        # make gickup clone each repo and push a plain copy.
+        enabled: false
+        mirrorinterval: 8h0m0s
+      visibility:
+        repositories: private

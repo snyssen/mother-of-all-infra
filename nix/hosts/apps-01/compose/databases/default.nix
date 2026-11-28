@@ -29,6 +29,7 @@ let
     "matrix_meta"
     "peertube"
     "audiomuse"
+    "forgejo"
   ];
 
   # Databases created with the C collation and ctype instead of the cluster default

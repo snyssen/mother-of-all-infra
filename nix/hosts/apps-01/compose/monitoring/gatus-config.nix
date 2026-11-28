@@ -124,6 +124,11 @@ let
       conditions = [ "[STATUS] == 401" ];
     }
     (http "rallly" "https://events.${team}")
+    # Forgejo's own OIDC login is the gate, so the public URL is checked like any app.
+    # Its SSH port (2222) is deliberately not checked: Forgejo logs every connection
+    # that never completes a handshake as a failed authentication, which is what
+    # CrowdSec reads from the same logs.
+    (http "forgejo" "https://git.${domain}/api/healthz")
     # Prod's s-pdf, now bentopdf on the same host name.
     (gated "s-pdf" "http://bentopdf:8080" "https://pdf.${domain}")
     (http "speedtest" "https://speedtest.${domain}")
@@ -175,6 +180,13 @@ let
       group = "jobs";
       inherit token;
       heartbeat.interval = "20m";
+    }
+    {
+      # Pushed by forgejo-gickup (compose/forgejo) after each daily run, success or not.
+      name = "forgejo github mirror";
+      group = "jobs";
+      inherit token;
+      heartbeat.interval = "26h";
     }
   ]
   # One per Backrest plan, pushed by its hooks (backrest.nix), as prod's autorestic

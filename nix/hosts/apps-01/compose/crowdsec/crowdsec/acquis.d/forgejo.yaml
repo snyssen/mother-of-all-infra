@@ -1,0 +1,11 @@
+# Forgejo's failed logins (web form, git over HTTPS, built-in SSH server), for the
+# LePresidente/gitea collection. Forgejo kept Gitea's "Failed authentication attempt"
+# log lines, and the parser filters on program `gitea`, hence that type rather than
+# `forgejo`. The logged IP is the client's thanks to REVERSE_PROXY_TRUSTED_PROXIES
+# (HTTP) and PROXY protocol (SSH), see compose/forgejo.
+source: loki
+url: http://loki:3100
+query: |
+  {job="containerlogs",compose_service="forgejo"}
+labels:
+  type: gitea

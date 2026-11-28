@@ -18,6 +18,7 @@ backed up by Backrest; see [Backups](../operations/backups.md).
 | dashboard | webb-launcher start page | `dash.` | `nix/hosts/apps-01/compose/dashboard/` |
 | databases | Shared PostgreSQL, pgAdmin, scheduled dumps | `pgadmin.` | `nix/hosts/apps-01/compose/databases/` |
 | dawarich | Dawarich location history, with a Photon geocoder | `location.` | `nix/hosts/apps-01/compose/dawarich/` |
+| forgejo | Forgejo git forge; gickup keeps pull mirrors of every GitHub repo snyssen owns | `git.`, SSH on TCP `:2222` (LAN and tailnet only) | `nix/hosts/apps-01/compose/forgejo/` |
 | foundryvtt | Foundry Virtual Tabletop | `dnd.` | `nix/hosts/apps-01/compose/foundryvtt/` |
 | garage | Garage S3 object storage and its web UI; serves the `cache` bucket | `s3.`, `cache.`, `garage.` (LAN and tailnet only) | `nix/hosts/apps-01/compose/garage/` |
 | immich | Immich photo library | `photos.` | `nix/hosts/apps-01/compose/immich/` |
