@@ -1,12 +1,15 @@
-# Mirrors the legacy container_team_wiki role (Wiki.js). Image pin is carried over
-# unchanged and is Renovate's to bump.
+# Wiki.js 3. Image pin is Renovate's to bump.
 #
-# Stateless container: Wiki.js 2 keeps pages, uploaded assets and its own settings
-# (login strategies, site URL...) in Postgres, so there is no volume, as on prod. Its
-# /wiki/data is a rebuildable cache.
+# Stateless container: Wiki.js keeps pages, uploaded assets and its own settings (login
+# strategies, site hostname...) in Postgres (the `wiki` schema of `team_wiki`), so there
+# is no volume.
+#
+# 3.x cannot upgrade a 2.x database in place: it was migrated by dropping `team_wiki`,
+# letting the `databases` stack's provisioning recreate it empty, and importing the 2.x
+# export package (Administration > Utilities > Import from Wiki.js 2.x).
 services:
   team-wiki:
-    image: requarks/wiki:2.5.317@sha256:e4708eed80c014449c0c8426c8d466c7a52a62131555bb44372fa48378b448b8
+    image: requarks/wiki:3.6.1@sha256:bd4819960f2f9d35ef016653b97abf5fc0cd93a941d3baf34d2e79e4c9059169
     restart: unless-stopped
     networks:
       - web
@@ -17,12 +20,16 @@ services:
     environment:
       # The central `databases` stack's PostgreSQL; role and database are both
       # `team_wiki`, from that stack's dbNames.
-      DB_TYPE: postgres
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: team_wiki
       DB_USER: team_wiki
       DB_PASS: ${TEAM_WIKI_DB_PASSWORD}
+      # Root admin, created only on first start against an empty database (no effect
+      # once it exists). Without these it would get the default password 12345678 on a
+      # publicly routed domain until someone logs in.
+      ADMIN_EMAIL: ${TEAM_WIKI_ADMIN_EMAIL}
+      ADMIN_PASS: ${TEAM_WIKI_ADMIN_PASS}
 
 networks:
   web:

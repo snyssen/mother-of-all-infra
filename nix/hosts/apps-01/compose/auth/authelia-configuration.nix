@@ -530,7 +530,7 @@
           }"
           authorization_policy: team_wiki_policy
           redirect_uris:
-            - "https://${config.domains.team}/login/782aa720-97a8-439f-949e-fd75fed1085c/callback"
+            - https://${config.domains.team}/_api/auth/d2e06b9a-f9c9-4fd6-8d98-a53b20f8af74/callback
           scopes:
             - openid
             - profile
