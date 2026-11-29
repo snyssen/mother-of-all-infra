@@ -331,6 +331,7 @@
         "snyssen/webb-launcher" = { };
         "snyssen/personal-website" = { };
         "snyssen/nix-dev-env" = { };
+        "snyssen/obsidian-wikijs-publisher" = { };
       };
     };
     caches.cache_snyssen_be.signing_key_file =
