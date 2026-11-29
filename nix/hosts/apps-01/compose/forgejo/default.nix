@@ -168,6 +168,9 @@ in
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
+      # Compose interpolates the whole file on every command, so without the stack's
+      # variables it warns about each one (see forgejo-gickup, where it is fatal).
+      EnvironmentFile = config.sops.templates."compose-forgejo.env".path;
       ExecStart = pkgs.writeShellScript "forgejo-bootstrap" ''
         set -euo pipefail
         fj() { ${compose} exec -T "$@"; }
@@ -243,6 +246,11 @@ in
     ];
     serviceConfig = {
       Type = "oneshot";
+      # The stack's variables, as compose-forgejo.service gets them through the
+      # module's environmentFile. gickup's token mount is `${GICKUP_GITHUB_TOKEN_FILE}`:
+      # without this file it interpolates to nothing, and `run` fails on an empty mount
+      # source before gickup even starts.
+      EnvironmentFile = config.sops.templates."compose-forgejo.env".path;
       ExecCondition = pkgs.writeShellScript "forgejo-gickup-condition" ''
         ${compose} ps --status running --services | ${pkgs.gnugrep}/bin/grep -qx forgejo
       '';
