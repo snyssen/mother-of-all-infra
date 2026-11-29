@@ -209,6 +209,7 @@ something that starts cleanly and is quietly broken. These are the ones to know:
 | Immich | `immich` dumps + the `photos` plan | Library loads, every asset missing. |
 | Nextcloud | `nextcloud` database + `/mnt/bulk/nextcloud` | Its database *indexes* the file tree. Started against an empty tree it runs its first-run installer and writes a config and schema of its own, which a later database restore then half-replaces. The stack ships with `autostart = false` because of this. |
 | Paperless | `paperless` database + `paperless` library | Documents listed, files absent. |
+| Forgejo | `forgejo` database + the `forgejo` plan | Repositories listed, their git data missing, or the reverse. Restore both before the `forgejo-gickup` timer runs (`restoreHold.stacks` holds it), and keep `SECRET_KEY` unchanged: it decrypts the GitHub token stored in every mirror. |
 
 Paperless additionally has a second, independent plan: `paperless-export`, the nightly
 `document_exporter` output. It is the same documents in a portable form that can be read

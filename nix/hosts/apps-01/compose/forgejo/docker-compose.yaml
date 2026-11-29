@@ -1,0 +1,124 @@
+# Forgejo: a git forge to work on directly, and a backup of every GitHub repo
+# snyssen owns, as pull mirrors that gickup creates and Forgejo keeps up to date
+# (issue #47). Image pins are Renovate's to bump.
+#
+# Configuration lives in the FORGEJO__<section>__<KEY> variables below, which the
+# image's environment-to-ini writes into app.ini on every start. The rest of app.ini is
+# generated on first start (INTERNAL_TOKEN, JWT secrets) and kept with the data, under
+# custom/conf/, so it is backed up with the repositories.
+services:
+  forgejo:
+    # The rootless image: it runs as the user below, not as root. That uid is missing
+    # from the image's /etc/passwd, which Forgejo tolerates: with the built-in SSH
+    # server on it skips its RUN_USER check, and USER below names the account anyway
+    # (RUN_USER and the SSH login user, `git@`).
+    image: codeberg.org/forgejo/forgejo:17.0.2-rootless@sha256:39362ab93a94c0c9b8b330d2a877ddbb3f02fa8c0cba1b8d686d437b39f36a04
+    restart: unless-stopped
+    user: "2000:2000"
+    networks:
+      - web
+      - db
+    volumes:
+      # Repositories, LFS objects, avatars, SSH host keys and app.ini, all of it.
+      - /var/lib/app-data/forgejo:/var/lib/gitea
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "2", "http://localhost:3000/api/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    environment:
+      USER: git
+      FORGEJO__security__INSTALL_LOCK: "true"
+      # Encrypts what Forgejo stores encrypted, including the GitHub token inside every
+      # mirror's remote. Without it Forgejo falls back to a well-known default key.
+      # Cannot be rotated in place: changing it makes all of those unreadable.
+      FORGEJO__security__SECRET_KEY: ${FORGEJO_SECRET_KEY}
+      # Take the client IP from Traefik's X-Real-IP / X-Forwarded-For. Without this,
+      # every failed login logs Traefik's address, which CrowdSec whitelists, so no
+      # brute force would ever be banned. Docker's whole default pool, as Nextcloud's
+      # trusted_proxies, since the `web` network's own subnet is not fixed.
+      FORGEJO__security__REVERSE_PROXY_TRUSTED_PROXIES: 172.16.0.0/12
+
+      FORGEJO__database__DB_TYPE: postgres
+      # The central `databases` stack's PostgreSQL; role and database are both
+      # `forgejo`, from that stack's dbNames.
+      FORGEJO__database__HOST: postgres:5432
+      FORGEJO__database__NAME: forgejo
+      FORGEJO__database__USER: forgejo
+      FORGEJO__database__PASSWD: ${FORGEJO_DB_PASSWORD}
+
+      FORGEJO__server__ROOT_URL: ${FORGEJO_ROOT_URL}
+      FORGEJO__server__DOMAIN: ${FORGEJO_DOMAIN}
+      FORGEJO__server__HTTP_PORT: "3000"
+      FORGEJO__server__LFS_START_SERVER: "true"
+      # The image's built-in SSH server (the rootless image has no OpenSSH). Traefik's
+      # `forgejo-ssh` entrypoint forwards host port 2222 here, so clone URLs read
+      # ssh://git@<domain>:2222/<owner>/<repo>.git. Host keys live in the data volume.
+      FORGEJO__server__START_SSH_SERVER: "true"
+      FORGEJO__server__SSH_DOMAIN: ${FORGEJO_DOMAIN}
+      FORGEJO__server__SSH_PORT: "2222"
+      FORGEJO__server__SSH_LISTEN_PORT: "2222"
+      # Traefik sends a PROXY protocol v2 header on that hop (the forgejo-ssh
+      # serversTransport in default.nix), the only way a TCP proxy can pass on the
+      # client's address. Both ends must agree: with this on, a connection that skips
+      # Traefik is refused.
+      FORGEJO__server__SSH_SERVER_USE_PROXY_PROTOCOL: "true"
+
+      # Accounts come from Authelia only (the `authelia` auth source, set up by
+      # forgejo-bootstrap). Registration stays technically open so OIDC can create
+      # accounts, but there is no form and no button for it.
+      FORGEJO__service__DISABLE_REGISTRATION: "false"
+      FORGEJO__service__ALLOW_ONLY_EXTERNAL_REGISTRATION: "true"
+      FORGEJO__service__SHOW_REGISTRATION_BUTTON: "false"
+      # Authelia has already verified the address.
+      FORGEJO__service__REGISTER_EMAIL_CONFIRM: "false"
+      FORGEJO__service__ENABLE_NOTIFY_MAIL: "true"
+      # Nothing is meant to be browsable without an account, mirrors included.
+      FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
+      FORGEJO__repository__DEFAULT_PRIVATE: private
+      FORGEJO__oauth2_client__ENABLE_AUTO_REGISTRATION: "true"
+      FORGEJO__oauth2_client__USERNAME: preferred_username
+      # The first Authelia login as `snyssen` lands on the local admin of the same
+      # name (forgejo-bootstrap) instead of creating a second account, so the mirrors
+      # gickup creates under it are the ones you see.
+      FORGEJO__oauth2_client__ACCOUNT_LINKING: auto
+
+      FORGEJO__mirror__ENABLED: "true"
+
+      # The shared Proton relay (see the smtp/* secrets in configuration.nix). The
+      # token can only send as smtp/from, so Forgejo gets a display name, not its own
+      # address.
+      FORGEJO__mailer__ENABLED: "true"
+      FORGEJO__mailer__PROTOCOL: smtp+starttls
+      FORGEJO__mailer__SMTP_ADDR: ${SMTP_HOST}
+      FORGEJO__mailer__SMTP_PORT: ${SMTP_PORT}
+      FORGEJO__mailer__USER: ${SMTP_USER}
+      FORGEJO__mailer__PASSWD: ${SMTP_PASSWORD}
+      FORGEJO__mailer__FROM: Forgejo <${SMTP_FROM}>
+
+  # Not a long-running service: the forgejo-gickup timer runs it with `docker compose
+  # run --rm`, and the profile keeps `up -d` from starting it. gickup's own `cron:`
+  # would keep a container up with no way to trigger a run by hand and no failed unit
+  # when a run goes wrong.
+  gickup:
+    image: ghcr.io/cooperspencer/gickup:0.10.47@sha256:a0307e9c131b45b0d2039417f291b7ef44580d9d9e303bb5a6083aaf82691044
+    profiles: ["sync"]
+    user: "2001:2001"
+    networks:
+      - web
+    volumes:
+      - ./gickup.yml:/gickup/conf.yml:ro
+      - ${GICKUP_GITHUB_TOKEN_FILE}:/secrets/github/token:ro
+      # The directory, not the file: forgejo-bootstrap writes the token into it after
+      # the stack is up, and a bind mount whose source file does not exist yet makes
+      # Docker create a directory in its place.
+      - /var/lib/app-data/forgejo-gickup:/secrets/forgejo:ro
+    environment:
+      HOME: /tmp
+      TZ: Europe/Brussels
+
+networks:
+  web:
+    external: true
+  db:
+    external: true

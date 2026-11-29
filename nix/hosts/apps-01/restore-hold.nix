@@ -45,6 +45,7 @@ in
       # need nothing here.)
       (lib.mkIf cfg.stacks {
         auth-lldap-bootstrap.wantedBy = none;
+        forgejo-bootstrap.wantedBy = none;
         crowdsec-machine-bootstrap.wantedBy = none;
       })
       (lib.mkIf cfg.backups { backrest.wantedBy = none; })
@@ -53,10 +54,13 @@ in
     # The timers that would act on a stack's data while it is being restored:
     # paperless-export runs `document_exporter --delete`, which against a database not
     # yet restored clears the export directory; nextcloud-cron would run background jobs
-    # against a half-restored instance as soon as anyone starts it by hand.
+    # against a half-restored instance as soon as anyone starts it by hand;
+    # forgejo-gickup would create mirrors for every repo missing from a database not
+    # yet restored.
     systemd.timers = lib.mkIf cfg.stacks {
       paperless-export.wantedBy = none;
       nextcloud-cron.wantedBy = none;
+      forgejo-gickup.wantedBy = none;
     };
   };
 }

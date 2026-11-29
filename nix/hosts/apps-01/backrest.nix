@@ -312,6 +312,14 @@ in
         paths = [ "/var/lib/app-data/actual-budget" ];
         stopUnits = [ "compose-actual-budget.service" ];
       };
+      # Repositories, LFS objects, SSH host keys and app.ini (its generated
+      # INTERNAL_TOKEN and JWT secrets included). The database is in the `databases`
+      # plan. Not forgejo-gickup's token directory: forgejo-bootstrap generates a new
+      # token when it is missing.
+      forgejo = mkPlan {
+        paths = [ "/var/lib/app-data/forgejo" ];
+        stopUnits = [ "compose-forgejo.service" ];
+      };
       # Mirrors prod's `foundryvtt` location: the whole data directory. Worlds are
       # LevelDB databases since v11, so the stack is stopped while restoring them.
       foundryvtt = mkPlan {

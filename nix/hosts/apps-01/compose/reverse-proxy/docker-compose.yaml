@@ -20,6 +20,7 @@ services:
       # even non-HTTP ones, so this file (and the `ports` list below) is the one place
       # that says what is open. Routers for them live in each stack's dynamicConfig.
       - "--entryPoints.minecraft.address=:25565"
+      - "--entryPoints.forgejo-ssh.address=:2222"
       - "--entryPoints.skyrim-together.address=:10578/udp"
       # UniFi device ports (compose/unifi). Inform listens on 8081 because 8080 inside
       # this container is Traefik's own (metrics); the host's 8080 maps to it below.
@@ -71,6 +72,7 @@ services:
       - "80:80"
       - "443:443"
       - "25565:25565" # Minecraft, routed to mc-router (compose/minecraft)
+      - "2222:2222" # Forgejo SSH (compose/forgejo); LAN and tailnet only, ingress does not forward it
       - "10578:10578/udp" # Skyrim Together (compose/skyrim-together)
       - "8080:8081" # UniFi inform (compose/unifi)
       - "3478:3478/udp" # UniFi STUN

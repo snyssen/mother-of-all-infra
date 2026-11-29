@@ -17,6 +17,10 @@
             name = "Argunix";
             url = "https://argunix.snyssen.be";
           }
+          {
+            name = "Forgejo";
+            url = "https://git.snyssen.be";
+          }
         ];
         name = "Development";
       }
