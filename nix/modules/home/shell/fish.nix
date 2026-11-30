@@ -18,7 +18,7 @@ in
     dua.enable = lib.mkEnableOption "dua-cli integration";
     zellij = {
       enable = lib.mkEnableOption "Zellij terminal multiplexer";
-      autoStart = lib.mkEnableOption "starting Zellij automatically in every interactive shell";
+      autoStart = lib.mkEnableOption "starting Zellij automatically in every interactive shell, one session per terminal window that ends when the window closes";
     };
   };
 
@@ -65,6 +65,12 @@ in
     programs.zellij = lib.mkIf cfg.zellij.enable {
       enable = true;
       enableFishIntegration = cfg.zellij.autoStart;
+      # Auto-started sessions are per window: closing the window quits the
+      # session instead of detaching it, and quitting Zellij closes the window.
+      exitShellOnExit = cfg.zellij.autoStart;
+      settings = lib.mkIf cfg.zellij.autoStart {
+        on_force_close = "quit";
+      };
     };
 
     programs.starship = lib.mkIf cfg.starship.enable {
