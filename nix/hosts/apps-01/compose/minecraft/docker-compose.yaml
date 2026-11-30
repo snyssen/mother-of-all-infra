@@ -92,7 +92,9 @@ services:
     networks:
       - internal
       - web
-    mem_limit: 16m
+    # At 16m it ran mostly from swap (~90 major faults/s); swap disabled so overruns OOM.
+    mem_limit: 48m
+    memswap_limit: 48m
 
 networks:
   internal:
