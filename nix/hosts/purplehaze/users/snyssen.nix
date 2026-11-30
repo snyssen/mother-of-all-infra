@@ -29,7 +29,6 @@
 
   vscode = {
     useUnstable = true;
-    gitlens.enable = true;
   };
 
   rclone.gui.enable = true;
