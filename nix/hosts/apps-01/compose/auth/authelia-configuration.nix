@@ -219,6 +219,17 @@
           - "recipes.${config.domains.main}"
         policy: bypass
 
+  # Attributes computed from the LDAP ones, for clients that want something other than
+  # the group list.
+  definitions:
+    user_attributes:
+      # PeerTube's numeric role: 0 administrator, 2 user (1 is moderator). Sent through
+      # the `peertube` scope below. PeerTube applies it only when it creates the
+      # account: its OIDC plugin gives no way to update an existing user, so changing
+      # someone's groups later does not change their role there.
+      peertube_role:
+        expression: '"sysadmin" in groups ? 0 : 2'
+
   identity_providers:
     oidc:
       hmac_secret: "${config.sops.placeholder."compose-stacks/auth/oidc/hmac_secret"}"
@@ -236,6 +247,17 @@
         - key_id: main
           algorithm: RS256
           key: "${config.sops.placeholder."compose-stacks/auth/oidc/issuer_private_key"}"
+      # A custom claim only reaches a client through a scope it may request, and is
+      # returned from the UserInfo endpoint, which is where PeerTube's plugin reads it.
+      claims_policies:
+        peertube:
+          custom_claims:
+            peertube_role:
+              attribute: peertube_role
+      scopes:
+        peertube:
+          claims:
+            - peertube_role
       # Group-scoped policies, each carried over from the legacy config. The built-in
       # `two_factor` lets in any account in LDAP, so it only suits apps whose own
       # permissions do the rest (Nextcloud, Actual); anything narrower needs one of
@@ -366,6 +388,7 @@
             config.sops.placeholder."compose-stacks/streaming/peertube/oidc/client_secret_hash"
           }"
           authorization_policy: media_policy
+          claims_policy: peertube
           redirect_uris:
             - "https://peertube.${config.domains.main}/plugins/auth-openid-connect/router/code-cb"
           scopes:
@@ -373,6 +396,7 @@
             - profile
             - email
             - groups
+            - peertube
           userinfo_signed_response_alg: none
           token_endpoint_auth_method: client_secret_post
         # Carried over from prod, which this host had missed. Two redirect URIs: the web

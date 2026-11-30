@@ -26,11 +26,17 @@ let
         client-id = config.sops.placeholder."compose-stacks/streaming/peertube/oidc/client_id";
         client-secret = config.sops.placeholder."compose-stacks/streaming/peertube/oidc/client_secret";
         # `groups` is not in the plugin's default scope, and Authelia only sends the
-        # claim when it is requested.
-        scope = "openid email profile groups";
+        # claim when it is requested. `peertube` is Authelia's custom scope carrying
+        # peertube_role.
+        scope = "openid email profile groups peertube";
         username-property = "preferred_username";
         mail-property = "email";
         display-name-property = "name";
+        # Administrator for sysadmin members, user for everyone else: computed by
+        # Authelia (definitions.user_attributes in auth/authelia-configuration.nix).
+        # Only read when PeerTube creates the account, so it never promotes or demotes
+        # an existing one.
+        role-property = "peertube_role";
         # Authelia's media_policy already lets only media_viewer through; checking it
         # here too keeps a user out even if that policy is ever loosened. The claim is
         # `groups`, plural: with anything else the plugin finds no array and refuses
@@ -40,6 +46,23 @@ let
       };
     };
   };
+
+  # Instance settings, the ones the admin UI edits. The UI saves all of them to
+  # /config/local-production.json, which overrides both the image's YAML and the
+  # PEERTUBE_* env vars, so env vars cannot set them reliably. These are deep-merged
+  # into that file instead (snake_case keys, as in PeerTube's production.yaml): what is
+  # set here wins, everything else stays as the UI left it.
+  localConfig = {
+    # SepiaSearch, Framasoft's index of most public PeerTube instances, as an extra
+    # search mode: content from anywhere without following its instance. Local search
+    # stays the default.
+    search.search_index = {
+      enabled = true;
+      url = "https://sepiasearch.org";
+    };
+  };
+  localConfigFile = pkgs.writeText "peertube-local-config.json" (builtins.toJSON localConfig);
+  localConfigPath = "/var/lib/app-data/peertube/config/local-production.json";
 
   npmName = name: "peertube-plugin-${name}";
   sqlTemplateName = name: "peertube-plugin-${name}-settings.sql";
@@ -89,7 +112,7 @@ in
   # would not run until the next full restart. switch-to-configuration starts the active
   # targets again, which does pull it in.
   systemd.services.peertube-plugins = {
-    description = "Install PeerTube's plugins and apply their settings";
+    description = "Install PeerTube's plugins and apply their and the instance's settings";
     after = [
       "compose-streaming.service"
       "compose-databases.service"
@@ -181,7 +204,22 @@ in
           ) plugins
         )}
 
-        # Plugins are registered, and read their settings, when PeerTube starts.
+        # Rewritten in place, not replaced, so it keeps the owner (the container's
+        # peertube user) and mode PeerTube gave it. Absent on an instance whose
+        # settings were never saved from the UI; PeerTube reads a partial one fine.
+        current="$(cat ${localConfigPath} 2>/dev/null || echo '{}')"
+        merged="$(jq -S --slurpfile wanted ${localConfigFile} '. * $wanted[0]' <<<"$current")"
+        if [ "$merged" != "$(jq -S . <<<"$current")" ]; then
+          echo "Updated ${localConfigPath}"
+          if [ ! -e ${localConfigPath} ]; then
+            install -m 0644 -o 999 -g 999 /dev/null ${localConfigPath}
+          fi
+          printf '%s\n' "$merged" > ${localConfigPath}
+          changed=1
+        fi
+
+        # Plugins are registered, and read their settings, when PeerTube starts; so is
+        # local-production.json read.
         if [ "$changed" = 1 ] && compose ps --status running --services | grep -qx peertube; then
           echo "Restarting PeerTube to apply the changes"
           compose restart peertube
