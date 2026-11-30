@@ -111,8 +111,8 @@
     "smtp/from" = {
       sopsFile = ./data/common.yaml;
     };
-    # Admin/notification recipient address — used by PeerTube (streaming stack) so
-    # far, but shared/global like its smtp/* siblings above, not stack-specific.
+    # Admin/notification recipient address (Rallly, Forgejo), shared/global like its
+    # smtp/* siblings above, not stack-specific.
     "smtp/to" = {
       sopsFile = ./data/common.yaml;
     };

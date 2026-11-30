@@ -31,6 +31,8 @@ let
   );
 in
 {
+  imports = [ ./peertube.nix ];
+
   # Local (fast SSD) app-data dirs only — everything under /mnt/bulk is handled by
   # streaming-storage-dirs below instead, since ordinary tmpfiles rules run early in
   # boot (systemd-tmpfiles-setup.service), before the NFS mount backing /mnt/bulk is
@@ -113,6 +115,17 @@ in
   # port with the provider, and reusing the OIDC client secret means Authelia's client
   # entry (see auth/authelia-configuration.nix) and PeerTube's plugin config agree
   # without needing to regenerate/re-hash anything here.
+  #
+  # PEERTUBE_ADMIN_EMAIL is the email PeerTube gives `root` when it creates it, on its
+  # first start, and where its contact form sends mail. It must not be the email of
+  # anyone who logs in through Authelia: PeerTube matches an SSO login to an existing
+  # account by username or email, and when that account is a local one, such as root,
+  # it checks a password instead, so the login fails with "Incorrect username or
+  # password". Changing it later does not change root's email, which is edited in the
+  # admin UI.
+  #
+  # PeerTube's plugins are not configured here: no env var reaches them. See
+  # peertube.nix.
   sops.templates."compose-streaming.env".content = ''
     JELLYFIN_PublishedServerUrl=https://streaming.${config.domains.main}
     JELLYFIN_RENDER_GID=${toString config.users.groups.render.gid}
@@ -134,14 +147,7 @@ in
     PEERTUBE_SMTP_USERNAME=${config.sops.placeholder."smtp/user"}
     PEERTUBE_SMTP_PASSWORD=${config.sops.placeholder."smtp/password"}
     PEERTUBE_SMTP_FROM=${config.sops.placeholder."smtp/from"}
-    PEERTUBE_ADMIN_EMAIL=${config.sops.placeholder."smtp/to"}
-    PEERTUBE_PLUGIN_OFFICIAL_AUTH_OPENID_CONNECT_DISCOVER_URL=https://auth.${config.domains.main}/.well-known/openid-configuration
-    PEERTUBE_PLUGIN_OFFICIAL_AUTH_OPENID_CONNECT_CLIENT_ID=${
-      config.sops.placeholder."compose-stacks/streaming/peertube/oidc/client_id"
-    }
-    PEERTUBE_PLUGIN_OFFICIAL_AUTH_OPENID_CONNECT_CLIENT_SECRET=${
-      config.sops.placeholder."compose-stacks/streaming/peertube/oidc/client_secret"
-    }
+    PEERTUBE_ADMIN_EMAIL=peertube-root@${config.domains.main}
 
     POSTGRES_PASSWORD=${config.sops.placeholder."compose-stacks/databases/postgres/passwords/audiomuse"}
   '';

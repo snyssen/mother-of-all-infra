@@ -204,12 +204,6 @@ services:
       # byte, which the relay's submission port does not speak.
       - PEERTUBE_SMTP_TLS=false
       - PEERTUBE_SMTP_DISABLE_STARTTLS=false
-      - PEERTUBE_PLUGIN_OFFICIAL_AUTH_OPENID_CONNECT_ENABLED=true
-      - PEERTUBE_PLUGIN_OFFICIAL_AUTH_OPENID_CONNECT_BUTTON_LABEL=Login with Authelia
-      - PEERTUBE_PLUGIN_OFFICIAL_AUTH_OPENID_CONNECT_SCOPE=openid profile email groups
-      - PEERTUBE_PLUGIN_OFFICIAL_AUTH_OPENID_CONNECT_USERNAME_PROPERTY=preferred_username
-      - PEERTUBE_PLUGIN_OFFICIAL_AUTH_OPENID_CONNECT_EMAIL_PROPERTY=email
-      - PEERTUBE_PLUGIN_OFFICIAL_AUTH_OPENID_CONNECT_DISPLAY_NAME_PROPERTY=name
       # Domain-dependent and secret-derived values are forwarded bare — see the env
       # file in default.nix (same rationale as monitoring's docker-compose.yaml: a
       # secret's `$` characters would otherwise get misparsed as compose variable
@@ -223,9 +217,6 @@ services:
       - PEERTUBE_SMTP_PASSWORD
       - PEERTUBE_SMTP_FROM
       - PEERTUBE_ADMIN_EMAIL
-      - PEERTUBE_PLUGIN_OFFICIAL_AUTH_OPENID_CONNECT_DISCOVER_URL
-      - PEERTUBE_PLUGIN_OFFICIAL_AUTH_OPENID_CONNECT_CLIENT_ID
-      - PEERTUBE_PLUGIN_OFFICIAL_AUTH_OPENID_CONNECT_CLIENT_SECRET
     volumes:
       - /mnt/bulk/streaming/peertube/data:/data
       - /var/lib/app-data/peertube/config:/config
