@@ -51,10 +51,8 @@ in
 
     programs.zellij = lib.mkIf cfg.zellij.enable {
       enable = true;
-      enableZshIntegration = cfg.zellij.autoStart;
-      # Auto-started sessions are per window: closing the window quits the
-      # session instead of detaching it, and quitting Zellij closes the window.
-      exitShellOnExit = cfg.zellij.autoStart;
+      # Auto-start is done by our own snippet in initContent below.
+      enableZshIntegration = false;
       settings = lib.mkIf cfg.zellij.autoStart {
         on_force_close = "quit";
       };
@@ -89,6 +87,29 @@ in
       # orders from https://nix-community.github.io/home-manager/options.xhtml#opt-programs.zsh.initContent
       initContent =
         let
+          # One Zellij session per terminal window, deleted when the window
+          # closes. on_force_close alone is not enough: when the terminal goes
+          # away, the client can crash on the dead tty (EIO in stdin_pump)
+          # before it tells the server to quit, leaving the session running.
+          # So we name the session after this shell, and a detached watcher
+          # force-deletes it once this shell is gone, however it ended (exit,
+          # client crash, window closed). Same slot (200) as Home Manager's own
+          # Zellij integration.
+          zellijAutoStart =
+            let
+              zellij = lib.getExe config.programs.zellij.package;
+            in
+            lib.mkOrder 200 ''
+              if [[ -z "$ZELLIJ" && -t 0 && -t 1 ]]; then
+                _zellij_session="term-$$"
+                ${zellij} delete-session --force "$_zellij_session" &>/dev/null
+                ${pkgs.util-linux}/bin/setsid -f ${pkgs.bash}/bin/sh -c \
+                  '${pkgs.coreutils}/bin/tail --pid="$1" -f /dev/null; ${zellij} delete-session --force "$2"' \
+                  _ $$ "$_zellij_session" </dev/null &>/dev/null
+                ${zellij} --session "$_zellij_session"
+                exit
+              fi
+            '';
           envVars = lib.mkOrder 1000 ''
             EDITOR="code --wait"
 
@@ -115,6 +136,7 @@ in
           '';
         in
         lib.mkMerge [
+          (lib.mkIf (cfg.zellij.enable && cfg.zellij.autoStart) zellijAutoStart)
           envVars
           keybindings
           (lib.mkIf cfg.atuin.enable atuin)
