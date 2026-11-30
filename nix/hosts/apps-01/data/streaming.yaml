@@ -12,6 +12,7 @@ compose-stacks:
         client_id: ENC[AES256_GCM,data:E20DY7fKuwc8e/4oeB5Rcmb2clig9ceUx9IFuljgh+pOinXAK9118/KEZr7DslyodjKv5qTY6vuvWnDKM/vKU7icStyT6p9S,iv:2LB1qWiuzZFKMa2MGJxdFUlrqxd9zChCnRQiIx8WOiM=,tag:szuFjB6Slru9WasgOFY3VA==,type:str]
         client_secret: ENC[AES256_GCM,data:hSSeYjsY4+ZfuG1E/kFsCzJdQOpAl04RZuTavE0dktZWQagM5J2lZPfdxjCEv702+M01h2bS2mOVUlTQoidLAtwGIQ2fItJM,iv:kubbeY2YvdSSX//wT4FPSPak0iHkwr0Vs09T2E3n/KY=,tag:pqjp090ql5/45jBzcDb71Q==,type:str]
         client_secret_hash: ENC[AES256_GCM,data:VIKjlqCHls+A0A93psNxefr89Yucp/HqcjXxQ6IbKuWYYRHep6b4HQ5GBwFE815AyOfvZSeGinI9w29s9a7liJrjuLYOlKltBwV535Ch2R5dL4Dsc1/uBU2+FwubPJ48mxutOr+F/EKh/3eLL9udebDFXSpt4N9BFYdqWG1nPulFN2w=,iv:iV4xeyHFP7kjkbTADuOcU8LwBB0mqL4E83O0l293ukc=,tag:iifplwzYSqVmaXdQe3Unkg==,type:str]
+      root_password: ENC[AES256_GCM,data:C114gSK0KyhUAPJMVP8JAjoQi1UA8ivgVOR093Bq8M7AWNqlJlSMejldpPDSUpX/rzLYoRAibAyC23evhdDnYA==,iv:/ANFXY+UC4opDWRRAxCsCahY7eVhbFrlcqEnUaJimoM=,tag:xU8SlkES3Uj1ax+BmVn2Xw==,type:str]
     audiobookshelf:
       oidc:
         client_id: ENC[AES256_GCM,data:qU6encGQylXrG4CI7ttSBCZMJtvFgkpluY/gccoKTsCobZVqCDCtQmgBs4hojP8IBl3YW8w1PIeXtMaFKBdWqZWWHOPVsZFq,iv:Onxq6ue1ktUswAIe+AuClvasYS/aRAvrlqcUn62cpgU=,tag:dZHgjB/HKhe3WPDlEFZ5MA==,type:str]
@@ -63,7 +64,7 @@ sops:
         he3u6+m5ADgLK8ZriWNgTQa9H5PIKNIEFCvr041S0+dfYyRK+c9M9A==
         -----END AGE ENCRYPTED FILE-----
       recipient: age104pa77q73yt8hht4kv05gpk7hyayefy697lfe63dl0ua6dsej54s3mmrgj
-  lastmodified: "2026-11-12T21:35:14Z"
-  mac: ENC[AES256_GCM,data:5BnlMw0NF+3Pp6XpooCYQhatos4DEFy75I9sb++OzYfNrp9lrlT8Xgnq5Vv/HKmOewUeD7Rem00IcjbJchNhq1skeyI7zL3zDZsNQn5/HB0Sb8WoajScHXBcwt0/e9tYlD4FaC5BaAZSHBGP2c3XkN8gN3YKwlTCTeyMMhxBMio=,iv:TEkDfHZThBKcvRsDPxf/9X4AYw4FG2VeQfWf0o3N4UY=,tag:QNVUoP6PXoGFnVQRBpRKyQ==,type:str]
+  lastmodified: "2026-11-30T19:07:15Z"
+  mac: ENC[AES256_GCM,data:EPyaqfd53FE21IxwfoCBlJ7wQB8SG5htTQe3xBwyTpv94uiUQVSGTxDFuaWV8iDlPDzwoMkLxj2Huq3u3vPtENp/asZIxfg8Fol0L+F7IRFsxe3Mh8W91v/NjzaQ4NzRAMwLfMLGoniId+rWVPx/buhsBrarsX1lmdqKLyxePcM=,iv:QjO24xNbBi/H7tDV2Vw5eToPaeAA1sMRVSZ3oXv0mYM=,tag:a8imJ/JbIUmaiTc2RqoqBA==,type:str]
   unencrypted_suffix: _unencrypted
   version: 3.13.3

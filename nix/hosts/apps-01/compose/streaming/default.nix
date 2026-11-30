@@ -69,6 +69,12 @@ in
     "compose-stacks/streaming/peertube/secret" = {
       sopsFile = ../../data/streaming.yaml;
     };
+    # root's password, the local fallback login for when Authelia is down. PeerTube uses
+    # it only when it creates root, on its first start; without it, it generates one
+    # and prints it to its log, which ends up in Loki.
+    "compose-stacks/streaming/peertube/root_password" = {
+      sopsFile = ../../data/streaming.yaml;
+    };
     "compose-stacks/streaming/peertube/oidc/client_id" = {
       sopsFile = ../../data/streaming.yaml;
     };
@@ -148,6 +154,9 @@ in
     PEERTUBE_SMTP_PASSWORD=${config.sops.placeholder."smtp/password"}
     PEERTUBE_SMTP_FROM=${config.sops.placeholder."smtp/from"}
     PEERTUBE_ADMIN_EMAIL=peertube-root@${config.domains.main}
+    PT_INITIAL_ROOT_PASSWORD=${
+      config.sops.placeholder."compose-stacks/streaming/peertube/root_password"
+    }
 
     POSTGRES_PASSWORD=${config.sops.placeholder."compose-stacks/databases/postgres/passwords/audiomuse"}
   '';

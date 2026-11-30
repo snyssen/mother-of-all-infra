@@ -217,6 +217,7 @@ services:
       - PEERTUBE_SMTP_PASSWORD
       - PEERTUBE_SMTP_FROM
       - PEERTUBE_ADMIN_EMAIL
+      - PT_INITIAL_ROOT_PASSWORD
     volumes:
       - /mnt/bulk/streaming/peertube/data:/data
       - /var/lib/app-data/peertube/config:/config

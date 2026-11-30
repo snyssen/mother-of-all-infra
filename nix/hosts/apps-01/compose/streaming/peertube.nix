@@ -18,6 +18,9 @@ let
   #
   # Versions are pinned by hand: Renovate does not see these.
   plugins = {
+    # A chat next to videos and lives, for viewers as much as the streamer, served by
+    # its own embedded Prosody. Its settings stay with the admin UI.
+    livechat.version = "14.0.2";
     auth-openid-connect = {
       version = "1.0.3";
       settings = {
