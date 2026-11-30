@@ -116,6 +116,10 @@
         url = "https://nebula.tv";
       }
       {
+        name = "PeerTube";
+        url = "https://peertube.snyssen.be";
+      }
+      {
         name = "Audiobooks";
         url = "https://audiobooks.snyssen.be";
       }
@@ -146,20 +150,12 @@
             url = "https://bazarr.snyssen.be";
           }
           {
-            name = "Torrents";
-            url = "https://torrent.snyssen.be";
-          }
-          {
-            name = "Usenet";
-            url = "https://usenet.snyssen.be";
-          }
-          {
-            name = "LidaTube";
-            url = "https://lidatube.snyssen.be";
-          }
-          {
             name = "Lidify";
             url = "https://lidify.snyssen.be";
+          }
+          {
+            name = "AudioMuse";
+            url = "https://audiomuse.snyssen.be";
           }
         ];
         name = "Management";
@@ -173,6 +169,18 @@
           {
             name = "Pinchflat";
             url = "https://yt.snyssen.be";
+          }
+          {
+            name = "Torrents";
+            url = "https://torrent.snyssen.be";
+          }
+          {
+            name = "Usenet";
+            url = "https://usenet.snyssen.be";
+          }
+          {
+            name = "LidaTube";
+            url = "https://lidatube.snyssen.be";
           }
         ];
         name = "Acquisition";
