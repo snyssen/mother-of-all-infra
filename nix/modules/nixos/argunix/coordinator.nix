@@ -145,7 +145,7 @@ in
             signing_key_path = cfg.caches.cache_snyssen_be.signing_key_file;
           };
         eval = {
-          timeout_seconds = 900;
+          timeout_seconds = 3600;
           # Without these, argunix sizes the nix-eval-jobs pool as if it owned the host
           # (RAM minus 1.5 GiB, one worker per CPU): ~46 GB on apps-01, on top of its
           # ~26 GB of services. That OOMed prod on 2026-11-23. 4 workers x 3 GiB: the
