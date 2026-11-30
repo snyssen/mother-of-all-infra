@@ -15,10 +15,6 @@ services:
         format: raw
     environment:
       - OPENWEATHER_API_KEY
-    # Node/Astro needs ~70-80 MiB; at 48m it lived in swap and every request took ~2s.
-    # memswap_limit = mem_limit disables swap, so outgrowing this OOMs visibly instead.
-    mem_limit: 128m
-    memswap_limit: 128m
 
 networks:
   web:

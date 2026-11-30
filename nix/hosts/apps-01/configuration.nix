@@ -11,6 +11,7 @@
     flake.modules.nixos.disko
     ./hardware-configuration.nix
     ./network.nix
+    ./oomd.nix
 
     flake.modules.nixos.sops
     flake.modules.nixos.cache

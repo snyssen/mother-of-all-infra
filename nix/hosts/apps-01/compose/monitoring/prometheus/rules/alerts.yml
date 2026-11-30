@@ -346,6 +346,21 @@ groups:
           summary: "{{ $labels.name }} on {{ $labels.instance }} restarted {{ $value }} times in 10 minutes"
           dashboard_uid: b2915c74-bd32-4b38-88ac-37fa532073cd
 
+      # The kernel's OOM killer, global or a cgroup's memory.max, on any host. apps-01's
+      # containers have no limits; there systemd-oomd should act first (SystemdOomdKill,
+      # a Loki rule), so this firing means it did not.
+      - alert: KernelOomKill
+        expr: increase(node_vmstat_oom_kill[10m]) > 0
+        labels:
+          severity: error
+          priority: high
+        annotations:
+          summary: "The kernel OOM-killed {{ $value | printf \"%.0f\" }} process(es) on {{ $labels.instance }}"
+          description: >-
+            `journalctl -k -g "Killed process"` on the host names the victim. The host
+            ran out of memory, or a process hit its cgroup's memory limit.
+          dashboard_uid: cdhmlrmcs2txcb
+
       # Gatus notifies no one itself: its check results are scraped and alerted on here.
       # Workstation endpoints have a rule of their own, below.
       - alert: EndpointDown

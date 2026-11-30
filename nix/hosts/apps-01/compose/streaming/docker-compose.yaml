@@ -56,7 +56,6 @@ services:
     volumes:
       - /mnt/bulk/torrent:/config
       - /mnt/bulk/streaming/torrent:/data/torrent
-    mem_limit: 712m
     depends_on:
       - vpn
 
@@ -71,7 +70,6 @@ services:
     volumes:
       - /mnt/bulk/usenet:/config
       - /mnt/bulk/streaming/usenet:/data/usenet
-    mem_limit: 256m
     depends_on:
       - vpn
 
@@ -86,7 +84,6 @@ services:
     volumes:
       - /var/lib/app-data/sonarr/config:/config
       - /mnt/bulk/streaming:/data
-    mem_limit: 1g
     depends_on:
       - vpn
 
@@ -101,7 +98,6 @@ services:
     volumes:
       - /var/lib/app-data/radarr/config:/config
       - /mnt/bulk/streaming:/data
-    mem_limit: 1g
     depends_on:
       - vpn
 
@@ -116,7 +112,6 @@ services:
     volumes:
       - /var/lib/app-data/lidarr/config:/config
       - /mnt/bulk/streaming:/data
-    mem_limit: 1g
     depends_on:
       - vpn
 
@@ -130,7 +125,6 @@ services:
     network_mode: service:vpn
     volumes:
       - /var/lib/app-data/prowlarr/config:/config
-    mem_limit: 1g
     depends_on:
       - vpn
 
@@ -145,7 +139,6 @@ services:
     volumes:
       - /var/lib/app-data/bazarr/config:/config
       - /mnt/bulk/streaming:/data
-    mem_limit: 1g
     depends_on:
       - vpn
 

@@ -100,6 +100,36 @@ tests:
               summary: "flappy on apps restarted 4 times in 10 minutes"
               dashboard_uid: b2915c74-bd32-4b38-88ac-37fa532073cd
 
+  # One kill fires at once and clears once it leaves the 10-minute window; a steady
+  # counter never fires.
+  - interval: 1m
+    input_series:
+      - series: 'node_vmstat_oom_kill{instance="apps", job="node"}'
+        values: "19x5 20x20"
+      - series: 'node_vmstat_oom_kill{instance="backup", job="node"}'
+        values: "0x25"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: KernelOomKill
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: KernelOomKill
+        exp_alerts:
+          - exp_labels:
+              severity: error
+              priority: high
+              instance: apps
+              job: node
+            exp_annotations:
+              summary: "The kernel OOM-killed 1 process(es) on apps"
+              description: >-
+                `journalctl -k -g "Killed process"` on the host names the victim. The host
+                ran out of memory, or a process hit its cgroup's memory limit.
+              dashboard_uid: cdhmlrmcs2txcb
+      - eval_time: 20m
+        alertname: KernelOomKill
+        exp_alerts: []
+
   - interval: 30s
     input_series:
       - series: 'gatus_results_endpoint_success{group="apps", name="nextcloud", instance="gatus:8080"}'

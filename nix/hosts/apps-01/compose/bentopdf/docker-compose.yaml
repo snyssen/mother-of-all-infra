@@ -12,7 +12,6 @@ services:
     restart: unless-stopped
     networks:
       - web
-    mem_limit: 64m
 
 networks:
   web:

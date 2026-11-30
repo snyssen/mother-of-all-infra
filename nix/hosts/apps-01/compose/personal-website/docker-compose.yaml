@@ -6,7 +6,6 @@ services:
     restart: unless-stopped
     networks:
       - web
-    mem_limit: 512m
 
 networks:
   web:

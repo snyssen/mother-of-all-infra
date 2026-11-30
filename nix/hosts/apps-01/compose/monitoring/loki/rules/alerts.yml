@@ -25,3 +25,32 @@ groups:
             The bouncer keeps enforcing the decisions it already has, but gets no new
             ones. A 403 / "access forbidden" means the LAPI does not accept its API key.
           dashboard_uid: snzr5f7
+
+  - name: memory
+    rules:
+      # systemd-oomd (nix/hosts/apps-01/oomd.nix) killed a container or service under
+      # memory pressure. Not a kernel OOM kill, so no metric counts it; Docker restarts
+      # the container, so nothing else would show it either (a single restart is well
+      # under ContainerRestartLoop). Its log line:
+      #   Killed /system.slice/docker-<id>.scope due to memory pressure for /system.slice
+      #   being 85.12% > 80.00% for > 30s with reclaim activity
+      - alert: SystemdOomdKill
+        expr: |
+          sum by (host, cgroup) (
+            count_over_time(
+              {job="journald", unit="systemd-oomd.service"}
+                |~ "Killed .+ due to"
+                | regexp "Killed (?P<cgroup>\\S+) due to"
+              [10m]
+            )
+          ) > 0
+        labels:
+          severity: error
+          priority: high
+        annotations:
+          summary: "systemd-oomd killed {{ $labels.cgroup }} on {{ $labels.host }}"
+          description: >-
+            The host was stalled on memory. For a docker-<id>.scope,
+            `docker ps -a --no-trunc | grep <id>` names the container (a restart keeps
+            the id). Find what grew in the container memory panels.
+          dashboard_uid: b2915c74-bd32-4b38-88ac-37fa532073cd

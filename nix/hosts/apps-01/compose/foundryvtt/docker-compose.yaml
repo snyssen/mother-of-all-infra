@@ -23,7 +23,6 @@ services:
       - FOUNDRY_LOCAL_HOSTNAME
     networks:
       - web
-    mem_limit: 256m
 
 networks:
   web:

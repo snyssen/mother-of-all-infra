@@ -24,7 +24,6 @@ services:
     # default.nix), so no wider publish is needed.
     ports:
       - "127.0.0.1:9090:9090"
-    mem_limit: 2g
 
   grafana:
     image: grafana/grafana-oss:13.0.2@sha256:5dad0df181cb644a14e13617b913b261a54f7d4fd4510721dba420929f35bea2
@@ -68,7 +67,6 @@ services:
       - GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH=contains(groups, 'sysadmin') && 'GrafanaAdmin' || contains(groups, 'sysviewer') && 'Viewer'
       - GF_AUTH_GENERIC_OAUTH_ALLOW_ASSIGN_GRAFANA_ADMIN=true
       - GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT=false
-    mem_limit: 768m
 
   loki:
     image: grafana/loki:3.7.10@sha256:b43c257ccfc925d4a50b8717cac61a3b51df8c48d01847936057e5c4075a24a7
@@ -90,7 +88,6 @@ services:
     # (as a datasource) both reach it directly without going through Traefik.
     ports:
       - "127.0.0.1:3100:3100"
-    mem_limit: 2g
 
   # Uptime checks, replacing prod's Uptime Kuma. Its whole config is the monitor list,
   # rendered by sops (gatus-config.nix): the push endpoints carry a token.
@@ -107,7 +104,6 @@ services:
     volumes:
       - ${GATUS_CONFIG_PATH}:/config/config.yaml:ro
       - /var/lib/app-data/monitoring/gatus:/data
-    mem_limit: 128m
 
   umami:
     image: ghcr.io/umami-software/umami:postgresql-v2.13.2@sha256:611cacc80f53fe289f7e7bfe301032a117fb57e790c37272ee05f3b0eba690a3
@@ -145,7 +141,6 @@ services:
       # Silences and the notification log, so a restart neither forgets a silence nor
       # re-sends everything.
       - /var/lib/app-data/monitoring/alertmanager:/alertmanager
-    mem_limit: 128m
 
 networks:
   monitoring:

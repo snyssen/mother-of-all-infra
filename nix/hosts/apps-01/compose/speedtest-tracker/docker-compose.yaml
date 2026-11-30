@@ -40,7 +40,6 @@ services:
       - MAIL_ENCRYPTION=tls
       - MAIL_FROM_ADDRESS
       - MAIL_FROM_NAME=Speedtest Tracker
-    mem_limit: 256m
 
 networks:
   web:

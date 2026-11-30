@@ -3,8 +3,8 @@
 # https://docker-minecraft-server.readthedocs.io/en/latest/. Image pins are carried over
 # unchanged and are Renovate's to bump.
 #
-# Heap sizes and memory limits come from default.nix rather than being written here, so
-# they can follow the hardware (the test VM cannot fit prod's 8G per server).
+# Heap sizes come from default.nix rather than being written here, so they can follow
+# the hardware (the test VM cannot fit prod's 8G per server).
 services:
   minecraft:
     image: itzg/minecraft-server:2026.11.1@sha256:0634ff76eee896c7e9760a35117d24fad394857d10bc8c1d9bc7f7ff7deef3c2
@@ -43,7 +43,6 @@ services:
     stdin_open: true
     volumes:
       - /mnt/bulk/minecraft/data:/data
-    mem_limit: ${MC_MAIN_MEM_LIMIT}
 
   mc-usw:
     image: itzg/minecraft-server:2026.11.1@sha256:0634ff76eee896c7e9760a35117d24fad394857d10bc8c1d9bc7f7ff7deef3c2
@@ -76,7 +75,6 @@ services:
     stdin_open: true
     volumes:
       - /mnt/bulk/mc-usw/data:/data
-    mem_limit: ${MC_USW_MEM_LIMIT}
 
   # Reached through Traefik's `minecraft` TCP entrypoint, as on prod, so the
   # reverse-proxy stack stays the one place listing every exposed port. Traefik can't
@@ -92,9 +90,6 @@ services:
     networks:
       - internal
       - web
-    # At 16m it ran mostly from swap (~90 major faults/s); swap disabled so overruns OOM.
-    mem_limit: 48m
-    memswap_limit: 48m
 
 networks:
   internal:

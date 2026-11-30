@@ -9,7 +9,6 @@ services:
       MODE: standalone
     networks:
       - web
-    mem_limit: 64m
 
 networks:
   web:

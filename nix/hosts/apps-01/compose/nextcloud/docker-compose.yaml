@@ -20,7 +20,6 @@ services:
     restart: unless-stopped
     networks:
       - internal
-    mem_limit: 32m
 
   nextcloud:
     image: nextcloud:35.0.3@sha256:f44180601f18e7664557232b4c5edb0eb4a82d649c05b93313f4e15909553d42
@@ -56,7 +55,6 @@ services:
       # back inside the restored database and point at these paths, not at the host's.
       - /mnt/bulk/paperless:/paperless
       - /mnt/bulk/streaming/media:/media
-    mem_limit: 2g
 
 networks:
   web:

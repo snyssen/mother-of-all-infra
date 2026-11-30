@@ -2,17 +2,12 @@
 let
   composeFile = "${./.}/docker-compose.yaml";
 
-  # Prod's sizing, for both servers (the test VM ran them at 2G/1G heap). The limit
-  # leaves headroom above the heap for the JVM itself.
+  # Prod's sizing, for both servers (the test VM ran them at 2G/1G heap). No container
+  # memory limit: -Xmx already bounds the heap, and the host-wide systemd-oomd guard
+  # (../../oomd.nix) handles a runaway.
   memory = {
-    main = {
-      heap = "8G";
-      limit = "8.2g";
-    };
-    usw = {
-      heap = "8G";
-      limit = "8.2g";
-    };
+    main.heap = "8G";
+    usw.heap = "8G";
   };
 in
 {
@@ -32,9 +27,7 @@ in
     WHITELIST=${config.sops.placeholder."compose-stacks/minecraft/whitelist"}
     OPS=${config.sops.placeholder."compose-stacks/minecraft/ops"}
     MC_MAIN_MEMORY=${memory.main.heap}
-    MC_MAIN_MEM_LIMIT=${memory.main.limit}
     MC_USW_MEMORY=${memory.usw.heap}
-    MC_USW_MEM_LIMIT=${memory.usw.limit}
   '';
 
   # The two dynmap live maps, public as on prod, and the game itself: everything on the
