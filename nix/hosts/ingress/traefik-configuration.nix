@@ -21,6 +21,9 @@ let
     # Sharkey's ActivityPub inboxes (shared and per user): a third of ingress's traffic
     # and most of its request bodies. The web UI, API and media stay covered.
     social = "Path(`/inbox`) || PathRegexp(`^/users/[^/]+/inbox$`)";
+    # PeerTube's ActivityPub inboxes: the shared one, and per account and channel. The
+    # web UI, API and uploads stay covered.
+    peertube = "Path(`/inbox`) || PathRegexp(`^/(accounts|video-channels)/[^/]+/inbox$`)";
   };
   # These allow proxying web services to the apps server without middleware or complex rules.
   # Unlike the TCP/UDP definitions below, HTTP backends are configured from these hostnames
@@ -46,6 +49,9 @@ let
     rallly = "events.bigdouf.team";
     recipes = "recipes.snyssen.be";
     pdf = "pdf.snyssen.be";
+    # Public for federation: other instances fetch its actors (to check the signature
+    # on every follow) and post to its inboxes, and remote viewers load its pages.
+    peertube = "peertube.snyssen.be";
     social = "social.snyssen.be";
     speedtest = "speedtest.snyssen.be";
     team = "bigdouf.team";
