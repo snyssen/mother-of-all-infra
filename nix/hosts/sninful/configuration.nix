@@ -31,23 +31,16 @@
     flake.modules.nixos.grub
     flake.modules.nixos.kbd-layout
     flake.modules.nixos.cosmic
-    flake.modules.nixos.gnome
     flake.modules.nixos.user
     flake.modules.nixos.shell
     flake.modules.nixos.locale
     flake.modules.nixos.nh
+    flake.modules.nixos.documentation
     flake.modules.nixos.printing
     flake.modules.nixos.docker
     flake.modules.nixos.tailscale
     flake.modules.nixos.grafana-alloy
   ];
-
-  specialisation = {
-    gnome.configuration = {
-      gnome.enable = true;
-      cosmic.enable = false;
-    };
-  };
 
   disko =
     let

@@ -148,10 +148,22 @@ in
           timeout_seconds = 3600;
           # Without these, argunix sizes the nix-eval-jobs pool as if it owned the host
           # (RAM minus 1.5 GiB, one worker per CPU): ~46 GB on apps-01, on top of its
-          # ~26 GB of services. That OOMed prod on 2026-11-23. 4 workers x 3 GiB: the
-          # auto-sized 12-worker pool used ~2 GB per worker on mother-of-all-infra.
-          memory_max = lib.mkDefault "12G";
-          workers = lib.mkDefault 4;
+          # ~26 GB of services. That OOMed prod on 2026-11-23.
+          #
+          # memory_max is NOT a ceiling: argunix only splits it into a per-worker
+          # `--max-memory-size`, which nix-eval-jobs checks *between* jobs. One job here
+          # is a whole NixOS host, so a worker's peak is what it carried over (< the
+          # per-worker limit) plus one host. Hosts are far from equal, because every
+          # specialisation is a full second NixOS + Home Manager eval. Measured
+          # 2026-12-02, after trimming specialisations and the manuals: servers ~0.7 GB,
+          # sninful 1.2, gaming 1.6, blackfog and purplehaze 2.7 (1 spec each; they
+          # were 4.5 and 5.7 GB with 2-3 specs). With 4 workers a normal eval already
+          # peaked at ~10.5 GB, and PRs that move flake.lock went past the unit's old
+          # MemoryHigh and livelocked until the eval timeout (evals 242, 244, 252, 257,
+          # 259). 2 workers x 3 GiB carry-over keeps even blackfog + purplehaze at once
+          # under MemoryMax below; eval time is bounded by purplehaze (~1.5 min) anyway.
+          memory_max = lib.mkDefault "6G";
+          workers = lib.mkDefault 2;
         };
       };
     };
@@ -169,10 +181,16 @@ in
       serviceConfig = {
         EnvironmentFile = lib.mkIf cfg.caches.cache_snyssen_be.enable cfg.environmentFile.path;
         # Backstop for the eval budget above: nix-eval-jobs runs inside this unit, so if
-        # the budget is ever wrong, the kernel reclaims and kills here, not in prod.
-        MemoryHigh = lib.mkDefault "14G";
+        # the budget is ever wrong, the kernel kills here, not in prod.
+        #
+        # No MemoryHigh on purpose: crossing it throttles the whole cgroup instead of
+        # killing anything, so an oversized eval sat in reclaim for the full eval timeout
+        # while the daemon's own SQLite queries took minutes. A hard MemoryMax fails fast.
         MemoryMax = lib.mkDefault "16G";
         OOMScoreAdjust = lib.mkDefault 500;
+        # The OOM victim is the biggest process, i.e. an eval worker: let that fail the
+        # eval rather than have systemd's default (stop) take the whole daemon down.
+        OOMPolicy = lib.mkDefault "continue";
       };
     };
   };

@@ -44,6 +44,7 @@ in
     flake.modules.nixos.shell
     flake.modules.nixos.locale
     flake.modules.nixos.nh
+    flake.modules.nixos.documentation
     flake.modules.nixos.syncthing
     flake.modules.nixos.docker
     flake.modules.nixos.libvirtd

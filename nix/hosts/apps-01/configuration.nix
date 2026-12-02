@@ -20,6 +20,7 @@
     flake.modules.nixos.shell
     flake.modules.nixos.locale
     flake.modules.nixos.nh
+    flake.modules.nixos.documentation
     flake.modules.nixos.openssh
 
     flake.modules.nixos.tailscale

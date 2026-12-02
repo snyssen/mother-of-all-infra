@@ -13,7 +13,6 @@
   #########################
 
   imports = [
-    flake.modules.home.dconf
     flake.modules.home.shell
     flake.modules.home.ghostty
     flake.modules.home.git

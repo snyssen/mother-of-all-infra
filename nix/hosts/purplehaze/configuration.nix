@@ -9,10 +9,6 @@
 let
   syncthingData = import ../../data/syncthing.nix;
   theming = {
-    light = {
-      wallpaper = ../../files/wallpapers/icy_pink_sunrise.jpg;
-      scheme = "atelier-cave-light";
-    };
     dark = {
       wallpaper = ../../files/wallpapers/purple_bubbles.jpg;
       scheme = "stella";
@@ -44,6 +40,7 @@ in
     flake.modules.nixos.shell
     flake.modules.nixos.locale
     flake.modules.nixos.nh
+    flake.modules.nixos.documentation
     flake.modules.nixos.gaming
     flake.modules.nixos.syncthing
     flake.modules.nixos.printing
@@ -152,35 +149,12 @@ in
   };
 
   specialisation = {
-    gnome-light.configuration.stylix = with theming.light; {
-      wallpaper = lib.mkForce wallpaper;
-      schemeName = lib.mkForce scheme;
-      isLightTheme = false;
-    };
     cosmic.configuration = with theming.dark; {
       gnome.enable = false;
       cosmic.enable = true;
       stylix = {
         wallpaper = lib.mkForce wallpaper;
         schemeName = lib.mkForce scheme;
-      };
-    };
-    scanner.configuration = {
-      sops.secrets."paperless/api-token" = {
-        sopsFile = ./data/secrets.yaml;
-        owner = "scanservjs";
-        group = "scanservjs";
-        mode = "0400";
-      };
-      printing = {
-        enable = true;
-        scanner = {
-          enable = true;
-          paperless = {
-            enable = true;
-            apiTokenPath = config.specialisation.scanner.configuration.sops.secrets."paperless/api-token".path;
-          };
-        };
       };
     };
   };

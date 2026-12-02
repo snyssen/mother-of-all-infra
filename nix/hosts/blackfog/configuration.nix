@@ -44,11 +44,11 @@ in
     flake.modules.nixos.kbd-layout
     flake.modules.nixos.logitech
     flake.modules.nixos.stylix
-    flake.modules.nixos.gnome
     flake.modules.nixos.cosmic
     flake.modules.nixos.shell
     flake.modules.nixos.locale
     flake.modules.nixos.nh
+    flake.modules.nixos.documentation
     flake.modules.nixos.syncthing
     flake.modules.nixos.docker
     flake.modules.nixos.libvirtd
@@ -175,15 +175,6 @@ in
   };
 
   specialisation = {
-    gnome.configuration = with theming.dark; {
-      cosmic.enable = false;
-      gnome.enable = true;
-      gnome.autoLogin.enable = true;
-      stylix = {
-        wallpaper = lib.mkForce wallpaper;
-        schemeName = lib.mkForce scheme;
-      };
-    };
     gaming.configuration = {
       imports = [
         flake.modules.nixos.gaming
