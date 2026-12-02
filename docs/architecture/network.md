@@ -235,19 +235,27 @@ resolution is therefore a manual re-pointing exercise, not an automatic cutover.
   `technitium-secondary`, no DNS config changes are needed on the secondary itself — it will serve the
   same split-horizon answers immediately.
 
-### 3. DHCP (if/when migrated to Technitium)
+### 3. DHCP
 
-DHCP is intended to run on `technitium-primary` in production (see the `NOTE` in
-`nix/hosts/technitium-primary/configuration.nix`) but scopes are not enabled by default — see the
-commented-out `technitium_dns_setup_dhcp_scopes` in `ansible/hosts/group_vars/technitium/vars.yml`.
-Technitium does not fail DHCP over automatically either: if the primary is handling DHCP when it goes
-down, existing leases keep working until they expire, but new leases will fail until you either bring
-the primary back or explicitly enable an equivalent scope on `technitium-secondary`.
+LAN DHCP is served by `technitium-primary` only: the `Default` scope in
+`technitium_dns_setup_dhcp_scopes` (`ansible/hosts/group_vars/technitium/vars.yml`) is enabled, and
+the `technitium_dns_setup` role applies scopes and reservations to the primary alone, never to the
+secondary. It runs there because the Proximus router cannot hand out custom DNS servers in its DHCP
+offers. Leases use the `lan` domain, and Technitium publishes their hostnames under it (e.g.
+`snyssen-windows.lan`).
+
+Technitium does not fail DHCP over: while the primary is down, existing leases keep working until
+they expire (24 h), but new and expiring clients get no address until you either bring the primary
+back or enable an equivalent scope on `technitium-secondary` (by hand in its web UI, as the role does
+not manage DHCP there). Disable that scope again before failing back, so two servers never hand out
+the same pool.
+
+The [UniFi gateway plan](../plans/unifi-gateway.md) moves DHCP to the new gateway.
 
 ### 4. Failback once `technitium-primary` recovers
 
 - Verify the primary rejoins the cluster cleanly (check `Settings → Clustering` in its web UI, or rerun
-  `just ansible-playbook playbook=technitium-setup flags='-i hosts/prod.yml'`).
+  `just ansible-playbook technitium-setup`).
 - Because sync is one-way (primary → secondary), any change made *directly* on `technitium-secondary`
   while the primary was down (e.g. a quick manual record fix) is **not** propagated back automatically
   and will be silently overwritten by the next sync. Re-apply any such changes on `technitium-primary`

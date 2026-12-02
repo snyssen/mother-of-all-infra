@@ -64,6 +64,7 @@ nav:
       - CrowdSec AppSec on ingress: plans/crowdsec-appsec.md
       - Rootless containers: plans/rootless-containers.md
       - Backup server on NixOS: plans/backup-server-nixos.md
+      - UniFi gateway and IoT VLAN: plans/unifi-gateway.md
   - Archive:
       - archive/index.md
       - apps migration plan: archive/apps-migration-plan.md
