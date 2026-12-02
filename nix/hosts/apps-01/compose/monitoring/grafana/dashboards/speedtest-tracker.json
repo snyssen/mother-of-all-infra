@@ -1092,7 +1092,8 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "text"
           },
           "thresholds": {
             "mode": "absolute",
@@ -1128,7 +1129,7 @@
         "overrides": []
       },
       "options": {
-        "showValue": "never",
+        "showValue": "auto",
         "mergeValues": true,
         "rowHeight": 0.8,
         "alignValue": "left",
