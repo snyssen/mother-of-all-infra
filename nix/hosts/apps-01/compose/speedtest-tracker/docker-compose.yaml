@@ -10,6 +10,9 @@ services:
     networks:
       - web
       - db
+      # So Prometheus can scrape /prometheus, as for ntfy and crowdsec. The endpoint is
+      # turned on by speedtest-tracker-settings in default.nix.
+      - monitoring
     volumes:
       - /var/lib/app-data/speedtest-tracker:/config
     environment:
@@ -45,4 +48,6 @@ networks:
   web:
     external: true
   db:
+    external: true
+  monitoring:
     external: true

@@ -52,6 +52,14 @@ in
     - job_name: "jellyfin"
       static_configs:
         - targets: ["jellyfin:8096"]
+    # Speedtest Tracker's latest result, at /prometheus once speedtest-tracker-settings
+    # (compose/speedtest-tracker/default.nix) has turned it on. It changes once an hour,
+    # at most, so there is no point scraping it more often than this.
+    - job_name: "speedtest"
+      scrape_interval: 60s
+      metrics_path: /prometheus
+      static_configs:
+        - targets: ["speedtest-tracker:80"]
     # Needs `telemetry.metrics` in Authelia's config (auth/authelia-configuration.nix).
     - job_name: "authelia"
       static_configs:
