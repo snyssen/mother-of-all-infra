@@ -129,6 +129,12 @@ let
     # that never completes a handshake as a failed authentication, which is what
     # CrowdSec reads from the same logs.
     (http "forgejo" "https://git.${domain}/api/healthz")
+    # Native on the host (nix/modules/nixos/argunix), routed without Authelia. `/`, not
+    # `/healthz`: the failure seen so far (2026-12-01/02) was the daemon alive but
+    # starved by its own eval's memory limit, every page and GitHub webhook taking 10 s
+    # to minutes. `/` reads the database like the rest of the UI, so it trips Gatus's
+    # 10 s timeout then; `/healthz` doesn't touch the database and may still answer.
+    (http "argunix" "https://argunix.${domain}/")
     # Prod's s-pdf, now bentopdf on the same host name.
     (gated "s-pdf" "http://bentopdf:8080" "https://pdf.${domain}")
     (http "speedtest" "https://speedtest.${domain}")
