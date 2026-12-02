@@ -462,6 +462,8 @@ in
     after = [ "compose-streaming.service" ];
     serviceConfig = {
       Type = "oneshot";
+      # Covers the wait for gluetun's port below, with some margin.
+      TimeoutStartSec = "4min";
       ExecCondition = pkgs.writeShellScript "transmission-peer-port-condition" ''
         ${pkgs.docker}/bin/docker compose --project-name streaming -f ${composeFile} \
           ps --status running --services | ${pkgs.gnugrep}/bin/grep -qx torrent
@@ -471,9 +473,19 @@ in
         compose() {
           ${pkgs.docker}/bin/docker compose --project-name streaming -f ${composeFile} "$@"
         }
-        port="$(compose exec -T vpn cat /tmp/gluetun/forwarded_port)"
+        # gluetun clears the file when it stops and rewrites it only once ProtonVPN has
+        # forwarded a port, so it is missing for a while after the vpn container is
+        # recreated. That is exactly when this tends to run on a deploy: the start
+        # job queues behind compose-streaming's reload (After=) and fires as soon as
+        # the reload ends. Wait for the port instead of failing the switch.
+        port=""
+        for _ in {1..36}; do
+          port="$(compose exec -T vpn cat /tmp/gluetun/forwarded_port 2>/dev/null || true)"
+          [[ "$port" =~ ^[0-9]+$ ]] && break
+          ${pkgs.coreutils}/bin/sleep 5
+        done
         if ! [[ "$port" =~ ^[0-9]+$ ]]; then
-          echo "gluetun has no forwarded port yet" >&2
+          echo "gluetun has no forwarded port after 3 minutes" >&2
           exit 1
         fi
         compose exec -T torrent transmission-remote localhost:9091 --port "$port"
