@@ -68,9 +68,17 @@ in
       # Auto-started sessions are per window: closing the window quits the
       # session instead of detaching it, and quitting Zellij closes the window.
       exitShellOnExit = cfg.zellij.autoStart;
-      settings = lib.mkIf cfg.zellij.autoStart {
-        on_force_close = "quit";
-      };
+      settings = lib.mkMerge [
+        # Open the scrollback (Ctrl+s, then e) in VS Code. Zellij runs this as
+        # a single program with the dump file as its argument, so --wait needs
+        # a wrapper; --wait keeps the edit open until the VS Code tab closes.
+        (lib.mkIf config.programs.vscode.enable {
+          scrollback_editor = "${pkgs.writeShellScript "zellij-scrollback-editor" ''
+            exec code --wait "$@"
+          ''}";
+        })
+        (lib.mkIf cfg.zellij.autoStart { on_force_close = "quit"; })
+      ];
     };
 
     programs.starship = lib.mkIf cfg.starship.enable {
