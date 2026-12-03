@@ -361,9 +361,10 @@ then hidden for 30 days before it is deleted.
    If the old VM, its disk or its LUKS key still exist on the hypervisor (anything short
    of losing the whole vmstore pool), stop the VM first
    (`just hypervisor-vm-destroy apps-01`) and add `-e libvirt_image_build_force=true`.
-   Without it, the build refuses while apps-01 is defined, and once undefined its copy
-   step silently keeps the existing image and key, so the "rebuilt" VM boots the old
-   disk with the old host key.
+   Without it, the build refuses before building anything. The build replaces the
+   LUKS key's SOPS backup (`libvirt_vm_luks_keys` in
+   `ansible/hosts/host_vars/hypervisor-01/secrets.sops.yaml`) with the new one: commit it
+   with `.sops.yaml` in step 3.
 3. Add that key to `.sops.yaml` in place of the old one and run
    `just sops-update-keys-all`, then commit. **Not optional**: without it sops-nix fails
    to decrypt and the restic repository password never appears on the host, so nothing
@@ -540,6 +541,9 @@ snapshots carry autorestic's `ar:location:<name>` and hostname `snyssen.be`.
 >   `.sops.yaml` (`ssh-to-age` is in the devshell; `just sops-update-keys-all`
 >   re-encrypts every secrets file at once), with the private key **only** in a password
 >   manager.
+> - The VMs' LUKS keys are backed up the same way (`libvirt_vm_luks_keys` in the
+>   hypervisor's Ansible secrets, breakglass among the recipients), so a lost hypervisor OS
+>   disk does not take the VM disks with it.
 > - Keep the restic repository passwords in that password manager too. Recovering them
 >   through sops requires a git checkout and a working age key; having them directly to
 >   hand is what makes the "nothing but the raw credentials" path below actually work.

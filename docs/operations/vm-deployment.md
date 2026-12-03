@@ -171,7 +171,10 @@ Return to the playbook prompt and type `CONTINUE` to proceed. The playbook will:
 1. Run `sops updatekeys` on `nix/hosts/<vm-name>/data/secrets.yaml`, **if that file exists**
 2. Generate a random LUKS key per VM, and build each Disko image locally with that key and the SSH host key injected
 3. Copy the image to its `disk_image.dest` and the LUKS key to `/var/lib/vm-keys/<vm-name>/luks.key` on the hypervisor
-4. Clean up temporary build artifacts and the staged SSH keys
+4. Back the LUKS key up from the hypervisor into `ansible/hosts/host_vars/<hypervisor>/secrets.sops.yaml` (`libvirt_vm_luks_keys`), replacing any previous entry for that VM (see [Backup of the LUKS keys](#backup-of-the-luks-keys))
+5. Clean up temporary build artifacts and the staged SSH keys
+
+Before any of this, even before the SOPS prompt, the playbook refuses to go on when a VM's image or LUKS key already exists on the hypervisor, or its domain is still defined, unless `-e libvirt_image_build_force=true` is given (see [Option B](#option-b-full-image-rebuild)).
 
 ### 2d. Re-encrypt the VM's secrets
 
@@ -185,7 +188,7 @@ This is not optional: without it, sops-nix on the VM cannot decrypt its secrets.
 
 ### 2e. Commit the SOPS changes
 
-After the playbook completes successfully, commit `.sops.yaml` and the re-encrypted secrets files, e.g. with a message like:
+After the playbook completes successfully, commit `.sops.yaml`, the re-encrypted secrets files and `ansible/hosts/host_vars/<hypervisor>/secrets.sops.yaml` (the LUKS key backup), e.g. with a message like:
 
 ```text
 chore(sops): authorize the new host key of apps-01
@@ -217,7 +220,7 @@ ansible-playbook playbooks/libvirt-provision.ansible.yml -i hosts/prod.yml -e li
 The playbook will (for each VM in `libvirt_vms` with `state: present`):
 
 1. Create the `/mnt/vmstore/<name>/` directory
-2. Make sure `/var/lib/vm-keys/<name>/luks.key` exists (generated only if missing — a built VM's key is already there)
+2. With `virtiofs_luks_key.enable`, make sure `/var/lib/vm-keys/<name>/luks.key` is the key backed up in SOPS: restored from it when missing (as after a hypervisor OS disk loss), and a failure, without overwriting anything, when it differs or is not backed up. No key is ever generated here.
 3. Grow the qcow2 to `disk_gb` if it is smaller
 4. Render libvirt domain XML (with the virtiofs key share if enabled)
 5. Define the domain in libvirt (`virsh define`); if the XML changed for an existing domain, shut it down and redefine it
@@ -270,9 +273,35 @@ When the VM has `virtiofs_luks_key.enable: true`, its domain XML shares `/var/li
 
 The key is therefore **not** visible in the running guest. The only later use is `autoResizeOnBoot`, which briefly mounts the share again to run `cryptsetup resize`, and unmounts it.
 
+### Backup of the LUKS keys
+
+`/var/lib/vm-keys` sits on the hypervisor's OS disk, a single unmirrored NVMe, while the VM disks are on the RAID1 `vmstore` pool. So every key is also kept in SOPS, in the hypervisor's Ansible secrets, as base64 under its VM name:
+
+```yaml
+# ansible/hosts/host_vars/hypervisor-01/secrets.sops.yaml (decrypted)
+libvirt_vm_luks_keys:
+  apps-01: <base64 of the 2 KiB key>
+  technitium-secondary: <...>
+```
+
+The breakglass key is a recipient, like on every rule. The copy is always taken **from the hypervisor's file**, so SOPS holds exactly the key the disk needs:
+
+- the image build stores it after copying the image (dropping the entry of the disk it replaced);
+- `just hypervisor-vm-luks-key-backup <vm> [hypervisor]` stores it by hand (never overwriting an entry), e.g. to retry after a failed build-time backup;
+- provisioning restores it when the file is missing, and stops when the file and SOPS disagree or the file is not backed up;
+- removing a VM (`state: absent`) deletes the file and reminds you to `sops unset` the entry.
+
+To check a backup without printing either value, compare hashes:
+
+```sh
+ssh root@hypervisor-01 sha256sum /var/lib/vm-keys/apps-01/luks.key
+sops decrypt --extract '["libvirt_vm_luks_keys"]["apps-01"]' \
+  ansible/hosts/host_vars/hypervisor-01/secrets.sops.yaml | base64 -d | sha256sum
+```
+
 ### Disaster recovery: Unlocking without virtiofs
 
-The LUKS container is formatted with the key file only: there is no typeable passphrase. If the virtiofs share is unavailable, the initrd cannot unlock the disk. Restore the share (check the domain XML and that `/var/lib/vm-keys/<vm-name>/luks.key` exists) rather than trying to type a passphrase. Losing the key file means losing the VM's disk; a VM like `apps-01` is then rebuilt and restored from backups (see [Backups](backups.md)).
+The LUKS container is formatted with the key file only: there is no typeable passphrase. If the virtiofs share is unavailable, the initrd cannot unlock the disk. Restore the share (check the domain XML and that `/var/lib/vm-keys/<vm-name>/luks.key` exists) rather than trying to type a passphrase. A lost key file is restored from SOPS by re-running provisioning (see [Recovering from OS disk loss](hypervisor.md#recovering-from-os-disk-loss)). Only if the SOPS copy is gone too is the disk lost; a VM like `apps-01` is then rebuilt and restored from backups (see [Backups](backups.md)).
 
 ---
 
@@ -324,23 +353,32 @@ Run a local build test:
 nix build .#nixosConfigurations.apps-01.config.system.build.diskoImagesScript
 ```
 
-### Build fails: "Refusing to overwrite image for VM ... still defined in libvirt"
+### Build fails: "VM ... already has an image / a LUKS key / a libvirt domain defined"
 
-The copy phase of the build playbook refuses to replace an existing image while the VM is still defined in libvirt. Either undefine it first:
-
-```sh
-just hypervisor-ssh
-sudo virsh undefine apps-01 --nvram
-```
-
-Or force the overwrite (use with caution; stop the VM first):
+Before building anything, the playbook refuses to replace a VM's image or LUKS key, because a disk only unlocks with the key it was formatted with. It stops when the image or the key exists on the hypervisor, or the domain is still defined. If `disk_image.build: true` was left on by mistake, set it back to `false`. To really rebuild (this wipes the VM's disk), stop the VM and force it; image, key and the key's SOPS backup are then all replaced together:
 
 ```sh
+just hypervisor-vm-stop apps-01
 just hypervisor-build-vm-images hypervisor-01 -e libvirt_image_build_force=true
 ```
 
-> [!WARNING]
-> Without `libvirt_image_build_force=true`, the copy never replaces a file that already exists: an existing image **or** an existing `/var/lib/vm-keys/<vm>/luks.key` is silently kept. Undefining the VM gets past the refusal above, but the old image and key stay in place. For a rebuild over an existing VM, use the force flag (see [Option B](#option-b-full-image-rebuild)).
+See [Option B](#option-b-full-image-rebuild) for the full procedure.
+
+### Build fails: "backing the keys up into ... secrets.sops.yaml failed"
+
+The images and keys are on the hypervisor, which holds the only copy of the keys until the backup succeeds. Fix the cause (usually root SSH to the hypervisor, or a local age identity that cannot decrypt the hypervisor's secrets), then run, for each built VM:
+
+```sh
+just hypervisor-vm-luks-key-backup <vm> hypervisor-01
+```
+
+If it refuses because an entry already exists, that entry belonged to the replaced disk: `sops unset ansible/hosts/host_vars/hypervisor-01/secrets.sops.yaml '["libvirt_vm_luks_keys"]["<vm>"]'`, then retry.
+
+### Provisioning fails: LUKS key "not backed up in SOPS" or "differs from libvirt_vm_luks_keys"
+
+- **Not backed up:** the hypervisor has a key that SOPS lacks. Run `just hypervisor-vm-luks-key-backup <vm> hypervisor-01` and provision again.
+- **Differs:** one of the two does not unlock the disk, and nothing was overwritten. With the VM stopped, test the hypervisor's file against the disk (`modprobe nbd max_part=8`, `qemu-nbd --connect=/dev/nbd0 <disk.qcow2>`, then `cryptsetup open --test-passphrase --key-file <file> /dev/nbd0p2`, then `qemu-nbd --disconnect /dev/nbd0`), then replace whichever is wrong: the SOPS entry with `sops unset` followed by the backup recipe, or the file by deleting it and provisioning again.
+- **No key anywhere:** the VM was never built. Build its image first.
 
 ### VM fails to boot: "Unable to open LUKS device"
 
@@ -360,7 +398,7 @@ The LUKS key virtiofs share may not be available, or the key on the hypervisor d
    ```
 
 3. The initrd mounted the share: on the serial console, look for the `mount-luks-key-virtiofs` unit's "Mounting virtiofs key share (keys) at /run/keys..." line.
-4. After a rebuild, the key was actually replaced (see the warning above).
+4. The key matches its SOPS backup (see [Backup of the LUKS keys](#backup-of-the-luks-keys)); provisioning checks this on every run.
 
 ### NixOS boot fails after successful build
 
@@ -401,13 +439,13 @@ To rebuild the entire disk image (e.g., after changing the Disko layout). This *
    just hypervisor-vm-stop apps-01
    ```
 
-3. Run the build playbook, forcing the overwrite of the existing image and LUKS key:
+3. Run the build playbook, forcing the overwrite of the existing image and LUKS key (the key's SOPS backup is replaced too):
 
    ```sh
    just hypervisor-build-vm-images hypervisor-01 -e libvirt_image_build_force=true
    ```
 
-4. At the prompt, **replace** the VM's age key in `.sops.yaml` with the newly derived one (the rebuilt VM has a new host key), type `CONTINUE`, then run `just sops-update-keys-all` and commit
+4. At the prompt, **replace** the VM's age key in `.sops.yaml` with the newly derived one (the rebuilt VM has a new host key), type `CONTINUE`, then run `just sops-update-keys-all` and commit (including `ansible/hosts/host_vars/hypervisor-01/secrets.sops.yaml`, which now holds the new LUKS key)
 5. Re-run provisioning to start the VM on the new disk:
 
    ```sh

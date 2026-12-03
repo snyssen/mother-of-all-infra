@@ -218,7 +218,7 @@ just hypervisor-provision-vms hypervisor-01
    just hypervisor-provision-vms hypervisor-01
    ```
 
-The role will force-stop the domain, undefine it, and delete its storage directory and its LUKS key directory (`/var/lib/vm-keys/<name>/`).
+The role will force-stop the domain, undefine it, and delete its storage directory and its LUKS key directory (`/var/lib/vm-keys/<name>/`). It does not touch the repository: when the VM's LUKS key is still backed up in SOPS, it prints the `sops unset` command that drops it.
 
 ---
 
@@ -368,6 +368,41 @@ several hosts.
 
 If the USB key is absent at boot, the initrd prompts for the LUKS passphrase on the
 console.
+
+---
+
+## Recovering from OS disk loss
+
+The OS disk is a single NVMe, without a mirror. It holds NixOS and libvirt's state,
+including the VMs' LUKS keys under `/var/lib/vm-keys`. The VM disks themselves sit on
+the RAID1 `vmstore` pool, and the VMs' keys are backed up in SOPS
+(`libvirt_vm_luks_keys` in `ansible/hosts/host_vars/hypervisor-01/secrets.sops.yaml`,
+see [Backup of the LUKS keys](vm-deployment.md#backup-of-the-luks-keys)). Losing the NVMe
+therefore costs a reinstall and one provisioning run. The VMs come back on their own
+disks, with their data and host keys.
+
+1. **Replace the disk and reinstall NixOS** following
+   [New machine deployment](new-machine/deployment.md), with the USB key stick plugged in.
+   The `vmstore` and `bulk` pools are untouched and unlock with the same keyfile at boot.
+   Without the old SSH host key, the reinstall gets a new one, and so a new age key: put
+   it in place of `root_hypervisor_01` in `.sops.yaml` and run `just sops-update-keys-all`.
+   The Ansible secrets need nothing, since they are decrypted on your machine.
+2. **Do not run the image build.** The VM disks are intact. Rebuilding would wipe them
+   (and the pre-flight check would refuse anyway, as the images exist).
+3. **Provision the VMs:**
+
+   ```sh
+   just hypervisor-provision-vms hypervisor-01
+   ```
+
+   For each VM with `virtiofs_luks_key.enable`, the role writes the key back from SOPS,
+   then defines, autostarts and starts the domains. Their NVRAM starts empty, the same
+   state a freshly built image first boots with.
+4. **Check:** `just hypervisor-vm-list` shows every VM running, Gatus is green, and
+   `tailscale status` lists `apps-01` and `technitium-secondary`.
+
+If a key is missing from SOPS as well, that VM's disk cannot be unlocked: rebuild it and
+restore its data (for `apps-01`, see the disaster recovery in [Backups](backups.md)).
 
 ---
 

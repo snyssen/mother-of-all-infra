@@ -20,8 +20,8 @@ libvirt_vms:
       - vendor_id: "0x303a"
         product_id: "0x831a"
   # Technitium DNS secondary. Its disk only unlocks with
-  # /var/lib/vm-keys/technitium-secondary/luks.key; provisioning only generates a key
-  # when none is there.
+  # /var/lib/vm-keys/technitium-secondary/luks.key, backed up in SOPS
+  # (libvirt_vm_luks_keys in secrets.sops.yaml), from which provisioning restores it.
   - name: technitium-secondary
     state: present
     vcpu: 1

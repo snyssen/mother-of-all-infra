@@ -1,13 +1,77 @@
 ---
 # Playbook for building and provisioning NixOS VMs via Disko with SOPS key authorization
 # This playbook performs the following steps:
+# 0. (Pre-flight) Refuse, before anything is built, to overwrite an existing image or LUKS key
 # 1. (Play 0) Derive and display VM age keys for manual .sops.yaml update
 # 2. (Play 1) Build Disko images locally with LUKS key injection
-# 3. (Play 2) Copy images and keys to hypervisor storage
+# 3. (Play 2) Copy images and keys to hypervisor storage, then back each LUKS key up into
+#    the hypervisor's Ansible SOPS secrets (`libvirt_vm_luks_keys`)
 # 4. (Play 3) Clean up SSH keys from admin host (on success)
 #
 # The hypervisor is the inventory host `libvirt_hypervisor` (default hypervisor-01), set
 # by the `hypervisor-build-vm-images` recipe's first argument.
+#
+# An image and its LUKS key are a pair: a disk only unlocks with the key it was formatted
+# with. Without `-e libvirt_image_build_force=true` the build therefore refuses as soon as
+# either one already exists on the hypervisor, or the domain is still defined; with it,
+# both are replaced together.
+
+- name: "Pre-flight: refuse to overwrite existing VM images or LUKS keys"
+  hosts: "{{ libvirt_hypervisor | default('hypervisor-01') }}"
+  gather_facts: false
+  become: true
+  vars:
+    _keys_root: "{{ libvirt_vm_keys_root | default('/var/lib/vm-keys') }}"
+    _selected_vms: "{{ libvirt_vms | default([]) | selectattr('disk_image.build', 'defined') | selectattr('disk_image.build') | list }}"
+  tasks:
+    - name: Check existing state on the hypervisor
+      when: not (libvirt_image_build_force | default(false) | bool)
+      block:
+        - name: Check for an existing disk image
+          ansible.builtin.stat:
+            path: "{{ item.disk_image.dest }}"
+          register: _preflight_image
+          loop: "{{ _selected_vms }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+        - name: Check for an existing LUKS key
+          ansible.builtin.stat:
+            path: "{{ _keys_root }}/{{ item.name }}/luks.key"
+          register: _preflight_key
+          loop: "{{ _selected_vms }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+        - name: Check whether the domain is defined
+          ansible.builtin.command:
+            argv: [virsh, dominfo, "{{ item.name }}"]
+          register: _preflight_domain
+          changed_when: false
+          failed_when: false
+          loop: "{{ _selected_vms }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+        - name: Refuse to overwrite without libvirt_image_build_force
+          ansible.builtin.assert:
+            that:
+              - not _preflight_image.results[idx].stat.exists
+              - not _preflight_key.results[idx].stat.exists
+              - _preflight_domain.results[idx].rc != 0
+            fail_msg: >-
+              VM '{{ item.name }}' already has
+              {{ 'an image at ' ~ item.disk_image.dest ~ '; ' if _preflight_image.results[idx].stat.exists else '' }}
+              {{ 'a LUKS key at ' ~ _keys_root ~ '/' ~ item.name ~ '/luks.key; ' if _preflight_key.results[idx].stat.exists else '' }}
+              {{ 'a libvirt domain defined; ' if _preflight_domain.results[idx].rc == 0 else '' }}
+              building would leave a disk and a key that do not match. Stop the VM and re-run
+              with -e libvirt_image_build_force=true to replace both (this wipes its disk), or
+              set disk_image.build: false.
+            quiet: true
+          loop: "{{ _selected_vms }}"
+          loop_control:
+            index_var: idx
+            label: "{{ item.name }}"
 
 - name: "Authorize new VM host keys in SOPS configuration"
   hosts: localhost
@@ -411,37 +475,9 @@
           loop_control:
             label: "{{ item.name }}"
 
-        - name: Check destination image existence
-          ansible.builtin.stat:
-            path: "{{ hostvars['localhost'].libvirt_image_build_artifacts[item.name].image_dest }}"
-          register: _image_dest_stat
-          loop: "{{ _selected_vms }}"
-          loop_control:
-            label: "{{ item.name }}"
-
-        - name: Check if VM is defined in libvirt when image already exists
-          ansible.builtin.command:
-            cmd: "virsh dominfo {{ item.item.name }}"
-          changed_when: false
-          failed_when: false
-          register: _dominfos
-          when: item.stat.exists
-          loop: "{{ _image_dest_stat.results }}"
-          loop_control:
-            label: "{{ item.item.name }}"
-
-        - name: Refuse overwrite when destination exists and VM is still defined
-          ansible.builtin.assert:
-            that:
-              - (libvirt_image_build_force | default(false) | bool) or item.rc != 0
-            fail_msg: >-
-              Refusing to overwrite image for VM '{{ item.item.item.name }}' that is still defined in libvirt.
-              Delete the VM first (virsh undefine {{ item.item.item.name }}) or set -e libvirt_image_build_force=true.
-          loop: "{{ _dominfos.results | default([]) }}"
-          loop_control:
-            label: "{{ item.item.item.name }}"
-          when: not (item.skipped | default(false))
-
+        # The pre-flight play already refused unless nothing was there or
+        # libvirt_image_build_force was given, so image and key are always written
+        # together: never a new image next to an old key, or the reverse.
         - name: Copy image artifact to hypervisor storage
           ansible.builtin.copy:
             src: "{{ hostvars['localhost'].libvirt_image_build_artifacts[item.name].image_src }}"
@@ -449,7 +485,7 @@
             owner: root
             group: root
             mode: "0644"
-            force: "{{ libvirt_image_build_force | default(false) | bool }}"
+            force: true
           loop: "{{ _selected_vms }}"
           loop_control:
             label: "{{ item.name }}"
@@ -461,10 +497,81 @@
             owner: root
             group: root
             mode: "0400"
-            force: "{{ libvirt_image_build_force | default(false) | bool }}"
+            force: true
+          no_log: true
           loop: "{{ _selected_vms }}"
           loop_control:
             label: "{{ item.name }}"
+
+        # The hypervisor's copy is the only one otherwise: back it up into the
+        # hypervisor's Ansible SOPS secrets, reading it back from the hypervisor so SOPS
+        # holds exactly the key the disk now needs. Any previous entry belonged to the disk
+        # just replaced and is dropped first.
+        - name: Back up LUKS keys into SOPS
+          delegate_to: localhost
+          become: false
+          vars:
+            _secrets_file: "ansible/hosts/host_vars/{{ inventory_hostname }}/secrets.sops.yaml"
+          block:
+            - name: Check for a previous LUKS key entry in SOPS
+              ansible.builtin.command:
+                argv:
+                  - sops
+                  - decrypt
+                  - --extract
+                  - '["libvirt_vm_luks_keys"]["{{ item.name }}"]'
+                  - "{{ _secrets_file }}"
+                chdir: "{{ playbook_dir }}/../.."
+              register: _sops_previous_key
+              changed_when: false
+              failed_when: false
+              no_log: true
+              loop: "{{ _selected_vms }}"
+              loop_control:
+                label: "{{ item.name }}"
+
+            - name: Drop the previous LUKS key entry from SOPS
+              ansible.builtin.command:
+                argv:
+                  - sops
+                  - unset
+                  - "{{ _secrets_file }}"
+                  - '["libvirt_vm_luks_keys"]["{{ item.item.name }}"]'
+                chdir: "{{ playbook_dir }}/../.."
+              changed_when: true
+              when: item.rc == 0
+              loop: "{{ _sops_previous_key.results }}"
+              loop_control:
+                label: "{{ item.item.name }}"
+
+            - name: Store the hypervisor's LUKS key in SOPS
+              ansible.builtin.command:
+                argv:
+                  - just
+                  - hypervisor-vm-luks-key-backup
+                  - "{{ item.name }}"
+                  - "{{ inventory_hostname }}"
+                chdir: "{{ playbook_dir }}/../.."
+              changed_when: true
+              loop: "{{ _selected_vms }}"
+              loop_control:
+                label: "{{ item.name }}"
+          rescue:
+            - name: Report LUKS key backup failure
+              ansible.builtin.fail:
+                msg: >-
+                  The images and LUKS keys are on {{ inventory_hostname }}, but backing the
+                  keys up into {{ _secrets_file }} failed. Until it succeeds the hypervisor
+                  holds the only copy: fix the cause and run
+                  `just hypervisor-vm-luks-key-backup <vm> {{ inventory_hostname }}` for each
+                  VM missing from libvirt_vm_luks_keys (`sops unset` a stale entry first).
+
+        - name: Remind to commit the SOPS changes
+          ansible.builtin.debug:
+            msg: >-
+              LUKS keys for {{ _selected_vms | map(attribute='name') | join(', ') }} are
+              backed up in ansible/hosts/host_vars/{{ inventory_hostname }}/secrets.sops.yaml.
+              Commit it together with the .sops.yaml changes.
       always:
         - name: Remove temporary build directory on localhost
           ansible.builtin.file:

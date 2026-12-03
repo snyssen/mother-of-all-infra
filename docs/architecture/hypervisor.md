@@ -54,7 +54,7 @@ The mechanism is the same as described in [Full Disk Encryption](../operations/d
 
 The USB key UUIDs are listed in the host's Disko configuration under `usbKeysIds`; hypervisor-01 accepts any of three sticks.
 
-The VMs' own disks are encrypted too, but unlock differently: each gets a LUKS key file kept on the hypervisor and passed in over virtiofs. See "VM Disk Encryption & LUKS Key Access" in [Deploying NixOS VMs](../operations/vm-deployment.md).
+The VMs' own disks are encrypted too, but unlock differently: each gets a LUKS key file kept on the hypervisor (and backed up in SOPS) and passed in over virtiofs. See "VM Disk Encryption & LUKS Key Access" in [Deploying NixOS VMs](../operations/vm-deployment.md).
 
 ## Network Configuration
 
@@ -194,7 +194,7 @@ The `state` field controls the VM lifecycle:
 | Value | Behaviour |
 |-------|-----------|
 | `present` (default) | Provisions/updates the VM as described |
-| `absent` | Destroys (force-off) the VM, undefines it from libvirt, and **permanently deletes** its entire directory under `libvirt_vmstore_root` (default: `/mnt/vmstore`) and its LUKS key directory under `libvirt_vm_keys_root` (default: `/var/lib/vm-keys`) |
+| `absent` | Destroys (force-off) the VM, undefines it from libvirt, and **permanently deletes** its entire directory under `libvirt_vmstore_root` (default: `/mnt/vmstore`) and its LUKS key directory under `libvirt_vm_keys_root` (default: `/var/lib/vm-keys`); the key's SOPS backup is left for you to `sops unset` (the run prints the command) |
 
 > **Warning:** `state: absent` is destructive and irreversible. All disk images, keys and configuration files for the VM will be deleted.
 
@@ -218,7 +218,7 @@ ansible-playbook playbooks/libvirt-provision.ansible.yml -i hosts/prod.yml -e li
 **When `state: present` (default):**
 
 1. Creates `/mnt/vmstore/<name>/` directory
-2. With `virtiofs_luks_key.enable`, creates `/var/lib/vm-keys/<name>/` and generates a `luks.key` there **only if none exists** (a built NixOS image brings its own key, copied there by the image build)
+2. With `virtiofs_luks_key.enable`, creates `/var/lib/vm-keys/<name>/` and makes sure its `luks.key` is the key backed up in SOPS (`libvirt_vm_luks_keys` in the hypervisor's Ansible secrets): restored when missing, a failure when it differs or is not backed up. Keys are never generated here; the image build creates and backs them up. See "Backup of the LUKS keys" in [Deploying NixOS VMs](../operations/vm-deployment.md#backup-of-the-luks-keys)
 3. Downloads the disk/ISO image (skipped if already present)
 4. Extracts archives (`.xz`, `.gz`, `.bz2`, `.zip`, `.tar.*`) automatically
 5. Resizes the disk image to `disk_gb` if larger than current virtual size

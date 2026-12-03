@@ -23,8 +23,15 @@
         group: root
         mode: "0755"
 
+    # The key is restored from the hypervisor's SOPS secrets (`libvirt_vm_luks_keys`,
+    # base64, written by the image build or `just hypervisor-vm-luks-key-backup`), never
+    # generated: a fresh key matches no disk. Missing on the hypervisor, as after an OS
+    # disk loss, it is written back; present, it must match SOPS.
     - name: "{{ vm.name }} | Set up virtiofs LUKS key"
       when: (vm.virtiofs_luks_key | default({})).enable | default(false)
+      vars:
+        _luks_key_path: "{{ libvirt_vm_keys_root }}/{{ vm.name }}/luks.key"
+        _luks_key_b64: "{{ (libvirt_vm_luks_keys | default({}))[vm.name] | default('') | trim }}"
       block:
         - name: "{{ vm.name }} | Ensure LUKS keys directory exists"
           become: true
@@ -35,16 +42,64 @@
             group: root
             mode: "0700"
 
-        - name: "{{ vm.name }} | Generate LUKS key (idempotent)"
+        - name: "{{ vm.name }} | Check for an existing LUKS key"
+          become: true
+          ansible.builtin.stat:
+            path: "{{ _luks_key_path }}"
+          register: _luks_key_stat
+
+        - name: "{{ vm.name }} | Require a LUKS key in SOPS"
+          ansible.builtin.assert:
+            that:
+              - _luks_key_b64 | length > 0
+            fail_msg: >-
+              {{
+                'VM ' ~ vm.name ~ ' has a LUKS key on ' ~ inventory_hostname ~ ' that is not backed up in SOPS. '
+                ~ 'Run `just hypervisor-vm-luks-key-backup ' ~ vm.name ~ ' ' ~ inventory_hostname ~ '` and re-run.'
+                if _luks_key_stat.stat.exists else
+                'VM ' ~ vm.name ~ ' has no LUKS key, neither on ' ~ inventory_hostname ~ ' nor in SOPS '
+                ~ '(libvirt_vm_luks_keys). Build its image first (just hypervisor-build-vm-images).'
+              }}
+            quiet: true
+
+        - name: "{{ vm.name }} | Read the existing LUKS key"
+          become: true
+          ansible.builtin.slurp:
+            src: "{{ _luks_key_path }}"
+          register: _luks_key_current
+          no_log: true
+          when: _luks_key_stat.stat.exists
+
+        - name: "{{ vm.name }} | Require the existing LUKS key to match SOPS"
+          ansible.builtin.assert:
+            that:
+              - _luks_key_current.content == _luks_key_b64
+            fail_msg: >-
+              The LUKS key at {{ _luks_key_path }} differs from libvirt_vm_luks_keys['{{ vm.name }}']
+              in SOPS. One of them does not unlock the disk: find out which (e.g. try both with
+              `cryptsetup open --test-passphrase --key-file`), then fix the other by hand.
+              Nothing was overwritten.
+            quiet: true
+          when: _luks_key_stat.stat.exists
+
+        - name: "{{ vm.name }} | Restore the LUKS key from SOPS"
           become: true
           ansible.builtin.command:
-            cmd: "dd if=/dev/urandom bs=2048 count=1 of={{ libvirt_vm_keys_root }}/{{ vm.name }}/luks.key"
-            creates: "{{ libvirt_vm_keys_root }}/{{ vm.name }}/luks.key"
+            argv:
+              - sh
+              - -c
+              - 'umask 077 && base64 -d > "$1.tmp" && mv "$1.tmp" "$1"'
+              - sh
+              - "{{ _luks_key_path }}"
+            stdin: "{{ _luks_key_b64 }}"
+          changed_when: true
+          no_log: true
+          when: not _luks_key_stat.stat.exists
 
         - name: "{{ vm.name }} | Restrict LUKS key file permissions"
           become: true
           ansible.builtin.file:
-            path: "{{ libvirt_vm_keys_root }}/{{ vm.name }}/luks.key"
+            path: "{{ _luks_key_path }}"
             owner: root
             group: root
             mode: "0400"

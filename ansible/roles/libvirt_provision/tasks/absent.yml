@@ -50,3 +50,13 @@
   ansible.builtin.file:
     path: "{{ libvirt_vm_keys_root }}/{{ vm.name }}"
     state: absent
+
+# The role does not edit the repository; the backup of the now useless key is left for
+# the operator to drop.
+- name: "{{ vm.name }} | Remind to drop the LUKS key backup from SOPS"
+  ansible.builtin.debug:
+    msg: >-
+      {{ vm.name }}'s disk is gone, but its LUKS key is still backed up in SOPS. Drop it with:
+      sops unset ansible/hosts/host_vars/{{ inventory_hostname }}/secrets.sops.yaml
+      '["libvirt_vm_luks_keys"]["{{ vm.name }}"]'
+  when: vm.name in (libvirt_vm_luks_keys | default({}))

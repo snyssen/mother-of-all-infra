@@ -5,8 +5,8 @@ imperative work that stays awkward there:
 
 | Playbook | Targets | What it does | Run it with |
 | --- | --- | --- | --- |
-| `libvirt-image-build` | localhost → hypervisor | Builds NixOS disk images for VMs with `disk_image.build: true`, generates their host keys and authorizes them in SOPS, copies image and LUKS key to the hypervisor | `just hypervisor-build-vm-images <hypervisor>` |
-| `libvirt-provision` | hypervisor | Defines and starts the VMs listed in `libvirt_vms` | `just hypervisor-provision-vms <hypervisor>` |
+| `libvirt-image-build` | localhost → hypervisor | Builds NixOS disk images for VMs with `disk_image.build: true`, generates their host keys and authorizes them in SOPS, copies image and LUKS key to the hypervisor and backs the key up into the hypervisor's SOPS secrets | `just hypervisor-build-vm-images <hypervisor>` |
+| `libvirt-provision` | hypervisor | Defines and starts the VMs listed in `libvirt_vms`, restoring missing LUKS keys from SOPS | `just hypervisor-provision-vms <hypervisor>` |
 | `technitium-setup` | `technitium` | Admin password, clustering, zones, split-horizon records, DHCP of the Technitium DNS pair | `just ansible-playbook technitium-setup` |
 | `backup-server-setup` | `backup` | The bare-metal backup server: restic REST server, storage pool, node exporter, Alloy, CrowdSec bouncer (until it moves to NixOS, issue #52) | `just ansible-playbook backup-server-setup` |
 

@@ -58,6 +58,11 @@ hypervisor-btrfs-stats pool host=hypervisor_host:
 hypervisor-btrfs-devices pool host=hypervisor_host:
   ssh root@{{host}} btrfs filesystem show /mnt/{{pool}}
 
+# Back up a VM's LUKS key from a hypervisor into its Ansible SOPS secrets (never overwrites)
+hypervisor-vm-luks-key-backup vm host=hypervisor_host:
+  ssh root@{{host}} base64 -w0 /var/lib/vm-keys/{{vm}}/luks.key \
+    | scripts/sops-set-stdin.sh ansible/hosts/host_vars/{{host}}/secrets.sops.yaml libvirt_vm_luks_keys/{{vm}}
+
 # Build a hypervisor's selected NixOS VM disk images locally and copy them to it
 [working-directory: 'ansible']
 hypervisor-build-vm-images host *flags:

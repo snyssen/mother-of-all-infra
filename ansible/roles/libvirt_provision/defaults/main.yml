@@ -22,4 +22,6 @@ libvirt_ovmf_loader: /run/libvirt/nix-ovmf/edk2-x86_64-code.fd
 # vm.virtiofs_luks_key.tag (default: "keys"). The NixOS disko layout
 # single-btrfs-luks-virtiofs-key mounts this tag at /run/keys during
 # initrd to unlock the LUKS root partition.
+# The key file is never generated here: it is restored from the hypervisor's SOPS
+# secrets (`libvirt_vm_luks_keys`, base64 per VM name), which the image build fills.
 libvirt_vm_keys_root: /var/lib/vm-keys
