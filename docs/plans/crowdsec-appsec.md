@@ -1,7 +1,8 @@
 # CrowdSec AppSec on ingress — plan
 
-Status: **Phase 3a written 2026-12-04, not deployed** (block in-band on the covered
-routes, observe the federation paths; bans in 3b). Phase 1 ran from 2026-11-27 13:50;
+Status: **Phase 3a deployed 2026-12-04 07:46 UTC** (block in-band on the covered
+routes, observe the federation paths; bans in 3b, federation review in 3c from
+2026-12-18). Phase 1 ran from 2026-11-27 13:50;
 Phase 2 was cut to one week (see its notes). Plugin v1.8.2 on ingress since
 2026-12-04 07:17 UTC (connection reuse, see the latency note in Phase 2).
 
@@ -393,13 +394,17 @@ Monitoring:
 Deploy apps-01 first (the new listener and route must exist before ingress calls them),
 then ingress with `test`, then `switch`. Check after deploy:
 
-- [ ] CrowdSec's log shows `Appsec listening on 0.0.0.0:7424`.
-- [ ] `cs_appsec_reqs_total{appsec_engine="0.0.0.0:7424/observe"}` counts at about the
-      federation routers' rate; `{host="ingress"} |= "appsecQuery"` stays quiet.
+- [x] CrowdSec's log shows `Appsec listening on 0.0.0.0:7424` (218 in-band and 2
+      out-of-band rules, as on 7423). Deployed 2026-12-04 07:46 UTC; the first apps-01
+      deploy, at 07:36, was built before `appsec-federation.yaml` was committed (an
+      untracked file never reaches the flake), so ingress got 502s on `/observe` for
+      ten minutes, failing open.
+- [x] `cs_appsec_reqs_total{appsec_engine="0.0.0.0:7424/observe"}` counts the
+      federation requests; `{host="ingress"} |= "appsecQuery"` quiet since 07:46.
 - [ ] A scanner probe on a covered route now gets a 403 (ingress's access log, e.g.
       `{host="ingress"} |= "/.env" |= " 403 "`).
-- [ ] Federation still flows: Matrix (`matrix-waf-observe` 200s, messages from other
-      servers arrive), Sharkey and PeerTube inboxes answer 202 as before.
+- [x] Federation still flows: `matrix-waf-observe` 200s, `social-waf-observe` 202s,
+      `peertube-waf-observe` 204s, as before the switch.
 
 Rollback: set the two `Block` options back to `false` on ingress (sites pass again
 whatever AppSec does), or add `snyssen/appsec-observe` back last on 7423 (no blocking).
