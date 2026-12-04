@@ -7,7 +7,7 @@
 # sharkey_redis is what the config file names.
 services:
   sharkey:
-    image: registry.activitypub.software/transfem-org/sharkey:2025.4.7@sha256:5bb3c083c657b7568db6f1a439fcd71e789260fbffde06f29e0327fe1dd6b933
+    image: registry.activitypub.software/transfem-org/sharkey:2025.4.7@sha256:5c0706a28981fab23ce56f2573556c03ccff66b796853ce767d9fc5a2412839e
     restart: unless-stopped
     depends_on:
       sharkey_redis:
