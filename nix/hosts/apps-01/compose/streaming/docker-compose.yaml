@@ -60,7 +60,7 @@ services:
       - vpn
 
   usenet:
-    image: lscr.io/linuxserver/sabnzbd:5.1.3@sha256:cc7abeeafa20dfba0637d30c60bc70b79656e427c60681cb411fd7b211a39435
+    image: lscr.io/linuxserver/sabnzbd:5.1.3@sha256:a3f7aef32b8c534b85ebe4880423c2c9d783f0b23be8402c6c9593779bf44b52
     restart: unless-stopped
     network_mode: service:vpn
     environment:
@@ -102,7 +102,7 @@ services:
       - vpn
 
   lidarr:
-    image: lscr.io/linuxserver/lidarr:3.1.6@sha256:c4285344c994b34e1ae7db8d57c1702dcfe88b8e10c98a0cdf0f74aba8b58b9c
+    image: lscr.io/linuxserver/lidarr:3.1.6@sha256:3f8b3852b29be71c5cc3d070350d9993931323c96d0fadfbc64235794b3fc1af
     restart: unless-stopped
     environment:
       - PUID=33
@@ -116,7 +116,7 @@ services:
       - vpn
 
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:3.1.0@sha256:2806c9b763810589c42157730d547c293639e55c7610e9f5069314854639ec48
+    image: lscr.io/linuxserver/prowlarr:3.1.0@sha256:5411875d60114c4cedeb0a681b531da790b22e1901d7b15563a742dccea6e628
     restart: unless-stopped
     environment:
       - PUID=33
@@ -129,7 +129,7 @@ services:
       - vpn
 
   bazarr:
-    image: lscr.io/linuxserver/bazarr:1.6.2@sha256:b3db4247d3afa0c68bc5aa311bedd67b1caf4b3eabc3a85577682970435d5013
+    image: lscr.io/linuxserver/bazarr:1.6.2@sha256:77e30b8d0b2c2c5e23b011bb14b37ca590f17627bf2f0b4852323a3e6acd3ec6
     restart: unless-stopped
     environment:
       - PUID=33
