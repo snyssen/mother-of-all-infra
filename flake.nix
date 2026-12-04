@@ -53,7 +53,7 @@
     # is bumped by the regex custom manager in renovate.json5 (the nix manager alone
     # only re-locks the current tag); Nix re-locks the input itself after a bump.
     crowdsec-bouncer-traefik-plugin = {
-      url = "github:maxlerebourg/crowdsec-bouncer-traefik-plugin/v1.7.1";
+      url = "github:maxlerebourg/crowdsec-bouncer-traefik-plugin/v1.8.2";
       flake = false;
     };
   };
