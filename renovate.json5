@@ -40,6 +40,28 @@
   "nix": {
     "enabled": true
   },
+  "customManagers": [
+    // Version tags in flake inputs (url = "github:owner/repo/v1.2.3"). The nix manager
+    // works from flake.lock: it re-locks the commit behind the ref already written in
+    // flake.nix but never moves the ref itself to a newer tag (upstream: renovatebot
+    // PRs #45000/#45258), so crowdsec-bouncer-traefik-plugin sat on v1.7.1 through
+    // three releases. Branch refs (nixos-26.05, release-26.05) do not match and stay
+    // with the nix manager.
+    //
+    // These PRs change flake.nix only; the hosted app cannot run `nix flake update`.
+    // Nix re-locks the changed input by itself on the next evaluation, so CI and builds
+    // already use the new tag; commit the flake.lock that the first local build writes,
+    // or let lock file maintenance pick it up.
+    {
+      "customType": "regex",
+      "description": "Semver tag refs of GitHub flake inputs",
+      "managerFilePatterns": ["/(^|/)flake\\.nix$/"],
+      "matchStrings": [
+        "url = \"github:(?<depName>[^/\"]+/[^/\"]+)/(?<currentValue>v?\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "datasourceTemplate": "github-tags"
+    }
+  ],
   "lockFileMaintenance": {
     "enabled": true
   },

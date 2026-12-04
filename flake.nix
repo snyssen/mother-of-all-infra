@@ -45,13 +45,13 @@
     comin.url = "github:nlewo/comin";
     comin.inputs.nixpkgs.follows = "nixpkgs";
 
-    # Traefik plugin sources, pinned here so the reverse-proxy stack can load them
-    # from disk instead of downloading them at container start — see the localPlugins
-    # note in nix/hosts/apps-01/compose/reverse-proxy/docker-compose.yaml. `flake = false`
-    # because this is a plain Go source tree consumed as a store path, exactly like
-    # tinted-schemes above. Pinning it as a flake input (rather than fetchFromGitHub)
-    # keeps the version under Renovate's nix manager, which already owns flake.lock —
-    # a fetchFromGitHub hash would have to be fixed up by hand on every bump.
+    # Traefik plugin sources, pinned here so ingress's Traefik can load them from disk
+    # instead of downloading them at startup — see the plugin note in
+    # nix/hosts/ingress/traefik-configuration.nix. `flake = false` because this is a
+    # plain Go source tree consumed as a store path, exactly like tinted-schemes above.
+    # A flake input rather than fetchFromGitHub, so no hash to fix up by hand. The tag
+    # is bumped by the regex custom manager in renovate.json5 (the nix manager alone
+    # only re-locks the current tag); Nix re-locks the input itself after a bump.
     crowdsec-bouncer-traefik-plugin = {
       url = "github:maxlerebourg/crowdsec-bouncer-traefik-plugin/v1.7.1";
       flake = false;

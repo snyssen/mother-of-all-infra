@@ -64,7 +64,30 @@ against them.
 | | B1 avg / p99 / max | B2 | B3 | B4 avg / peak | B6 | B8 |
 |---|---|---|---|---|---|---|
 | Baseline | 11 % / 28 % / 91 % | 131 MiB (of 948) | 144 MiB | 1.44 / 11.2 req/s | 517 | 15 ms, direct |
-| Phase 2 | | | | | | |
+| Phase 2 (week 1) | 12 % / 58 % / 100 % | 1,049 MiB (of 1,955) | 181 MiB | 1.36 / 20.8 req/s | 426 | — |
+
+Phase 2, week 1 (2026-11-27 → 12-04), checked 2026-12-04:
+
+- **Coverage:** AppSec inspected ~191k requests, in line with ingress's access log for
+  the covered routers. `appsecQuery:unreachable` 1,653 times, 1,264 of them in the first
+  hours (before the certificate fix), the rest in short bursts.
+- **Rule hits:** 2,377 in-band matches from ~350 source IPs, all scanners (cloud and
+  hosting ranges, Cloudflare relays, no user agent): `vpatch-env-access` 1,636,
+  `vpatch-git-config` 420, `vpatch-CVE-2025-55182` 133 (React2Shell probes, `POST /`
+  on every host), `vpatch-CVE-2025-29927` 96 (one IP), WordPress and Symfony probes.
+  **No false positive found**: none from the home address, none on an authenticated
+  flow. Out-of-band `experimental-no-user-agent` 4,077 (alerts only, never blocks).
+  Rallly (Next.js 16.4.6, React 19.2.6) and umami (Next.js 14) are not vulnerable to
+  CVE-2025-55182 anyway.
+- **Resources:** fine. Traefik's own CPU is unchanged (1.9 % avg, 3.5 % p99, vs 1.8 / 3.4
+  before); the B1 p99 rise comes from inbound packet bursts (~5× the usual packet rate,
+  irq/softirq time), not from the WAF. Traefik RSS +37 MiB. No OOM kills.
+- **Latency: fails the exit criterion.** Median on every covered router went from
+  20–40 ms (fine buckets, the hours before Phase 1) to ~190 ms on the day Phase 1 went
+  live, and stayed there; exempt routers stay at 20–44 ms. The engine itself takes
+  0.4 ms p50 / 1.9 ms p99, so ~150 ms is spent between ingress's plugin and apps-01
+  (suspects: a fresh TCP+TLS connection per check, DNS per check, the plugin running
+  in Traefik's Yaegi interpreter). Needs a breakdown before Phase 3.
 
 Baseline taken 2026-11-27 over 13 days (2026-11-14 → 11-27), not 14; about 6 h of data
 are missing around 2026-11-23. Notes:
