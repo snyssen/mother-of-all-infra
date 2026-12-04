@@ -1,5 +1,17 @@
-# Listed last on ingress's AppSec listener (acquis.d/appsec-ingress.yaml) to turn it
-# observe-only: rules still match and raise alerts, but the request is allowed through.
-# Carries no rules of its own; crowdsecurity/appsec-default, listed before it, does.
+# Listed last on an AppSec listener to make it observe-only. Carries no rules of its
+# own; crowdsecurity/appsec-default, listed before it, does. Used by the federation
+# listener (acquis.d/appsec-federation.yaml).
+#
+# - default_remediation: allow — a matching request goes through. With several configs
+#   on a listener, the last declared one sets this.
+# - CancelEvent() on every match, in-band and out-of-band — no event reaches the AppSec
+#   scenarios (crowdsecurity/appsec-vpatch and co.), which are what turn matches into
+#   ban decisions. Not explicitly documented as keeping those scenarios from seeing the
+#   match (only as "prevent ... to create a crowdsec event"): checked after deploy, see
+#   Phase 3 in docs/plans/crowdsec-appsec.md. The simulation (simulation.yaml) stays on
+#   until then.
 name: snyssen/appsec-observe
 default_remediation: allow
+on_match:
+  - apply:
+      - CancelEvent()

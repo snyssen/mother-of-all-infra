@@ -416,6 +416,33 @@ groups:
         annotations:
           summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
 
+  # CrowdSec AppSec (WAF) in front of ingress's public routes (docs/plans/crowdsec-appsec.md).
+  - name: waf
+    rules:
+      # ingress serves its enforced routes, but the AppSec listener they call (7423 on
+      # apps-01's CrowdSec) sees nothing. crowdsec-waf fails closed, so this means
+      # public requests are being refused: CrowdSec down, the appsec.snyssen.be route
+      # broken, or the bouncer key out of sync (a 401 never reaches the engine).
+      # Federation (the *-waf-observe routers) fails open and is left out.
+      - alert: AppsecNotInspecting
+        expr: |
+          sum(rate(traefik_router_requests_total{instance="ingress", router!~".*-waf-observe@file|ping@file|traefik-dashboard@file|prometheus-node-exporter@file"}[10m])) > 0.01
+          unless
+          sum(rate(cs_appsec_reqs_total{appsec_engine="0.0.0.0:7423/"}[10m])) > 0
+        for: 5m
+        labels:
+          severity: critical
+          priority: high
+        annotations:
+          summary: "ingress serves public requests but AppSec inspects none: the public sites are refusing traffic"
+          description: >-
+            crowdsec-waf fails closed. Check apps-01's CrowdSec container, the
+            crowdsec-appsec-ingress route, and the plugin's errors on ingress
+            ({host="ingress", unit="traefik.service"} |= "appsecQuery"). To restore
+            the sites first, set crowdsecAppsecUnreachableBlock and
+            crowdsecAppsecFailureBlock to false on ingress.
+          dashboard_uid: crowdsec
+
   # TLS certificates held by Traefik, on apps-01 (instance traefik:8080) and ingress.
   # Both issue through Let's Encrypt's DNS challenge at Dynu, so a disabled or rotated
   # Dynu API key stops every issuance and renewal without anything else breaking: that

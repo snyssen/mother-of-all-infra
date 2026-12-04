@@ -1,9 +1,9 @@
 # CrowdSec AppSec on ingress — plan
 
-Status: **Phase 1 running since 2026-11-27 13:50** (observe only; Phase 0 and the
-ingress resize to V-R2 done the same day). The first AppSec checks only got through once
-apps-01 could issue the `appsec.snyssen.be` certificate: its Dynu API key had been
-disabled, and re-enabling it fixed ACME.
+Status: **Phase 3a written 2026-12-04, not deployed** (block in-band on the covered
+routes, observe the federation paths; bans in 3b). Phase 1 ran from 2026-11-27 13:50;
+Phase 2 was cut to one week (see its notes). Plugin v1.8.2 on ingress since
+2026-12-04 07:17 UTC (connection reuse, see the latency note in Phase 2).
 
 ## Goal and decisions already made
 
@@ -347,20 +347,87 @@ For each alert, classify it:
 
 ## Phase 3 — enforce
 
-1. `appsec-ingress.yaml`: drop `snyssen/appsec-observe` (keep any exception config,
-   listed last).
-2. `simulation.yaml`: remove the three AppSec scenarios (or the whole file).
-3. Failure behaviour on ingress — **decide**:
-   - `crowdsecAppsecUnreachableBlock`: unreachable almost always means apps-01 or the
-     tailnet is down, when the public site is down anyway. Fail-closed costs little and
-     stops an attacker from simply outlasting the engine. Recommended: `true`.
-   - `crowdsecAppsecFailureBlock`: a 500 from the engine on one request. Recommended:
-     `true`, and alert on it (below).
-   Either way LAN/tailnet access is unaffected.
-4. Grafana alert: `sum(rate(cs_appsec_reqs_total{appsec_engine="0.0.0.0:7423/"}[10m])) == 0`
-   while `traefik_router_requests_total{instance="ingress"}` is increasing — the WAF has
-   stopped seeing traffic.
-5. Watch the first week the same way as Phase 2; rollback is the same as Phase 1.
+Decided 2026-12-04, after one week of Phase 2: enforce on the covered routes now rather
+than after 2–4 weeks. The week showed only scanners (see the Phase 2 notes) and the
+latency criterion is waived: added latency is an accepted price for blocking. At the
+same time, the federation paths, exempt so far, move to observe-only for at least two
+weeks. Split in three steps, so that nothing relies on a behaviour not yet checked.
+
+### 3a — block in-band, observe federation (written 2026-12-04)
+
+apps-01 (`compose/crowdsec/`):
+
+1. `acquis.d/appsec-ingress.yaml` (7423): `crowdsecurity/appsec-default` alone, so a
+   matching request gets a 403.
+2. New `acquis.d/appsec-federation.yaml`: a third listener, `0.0.0.0:7424`, `path:
+   /observe`, with `appsec-default` + `snyssen/appsec-observe`. A listener has one
+   remediation, hence its own.
+3. `appsec-configs/appsec-observe.yaml`: `default_remediation: allow`, plus an
+   `on_match` hook calling `CancelEvent()` on every match, so that its matches never
+   reach the AppSec scenarios (the ones that ban).
+4. `default.nix`: a `crowdsec-appsec-observe` router, ``Host(`appsec…`) &&
+   Path(`/observe`)`` → `crowdsec:7424`, same `ingress-only` allowlist, access log off.
+   Same name as before, so no new certificate.
+5. `simulation.yaml` **stays**: the AppSec scenarios are still simulated, so in-band
+   matches are blocked per request but nobody is banned yet (3b).
+
+ingress (`traefik-configuration.nix`):
+
+6. `crowdsec-waf` fails closed: `crowdsecAppsecUnreachableBlock` and
+   `crowdsecAppsecFailureBlock` set to `true`. Since plugin v1.8, `FailureBlock` also
+   covers a 401, so a bouncer key out of sync between the hosts refuses every public
+   request: rotate `crowdsec/appsec_key` on both hosts in one go.
+7. New `crowdsec-waf-observe` middleware, same settings with path `/observe`, failing
+   **open**: federation never depends on AppSec being up.
+8. `wafExemptPaths` → `wafObservePaths`: the Matrix federation, Sharkey and PeerTube
+   inbox routers (`*-waf-observe`) get `crowdsec-waf-observe` instead of nothing.
+
+Monitoring:
+
+9. `AppsecNotInspecting` (Prometheus, critical): ingress serves enforced traffic while
+   7423 counts nothing, which with fail-closed means the public sites refuse traffic.
+10. `AppsecPluginErrors` (Loki, error): more than 5 plugin errors in 5 minutes for
+    10 minutes (an apps-01 deploy causes a handful).
+11. Dashboard: rule hits per listener (`7423/` enforced, `7424/observe` federation).
+
+Deploy apps-01 first (the new listener and route must exist before ingress calls them),
+then ingress with `test`, then `switch`. Check after deploy:
+
+- [ ] CrowdSec's log shows `Appsec listening on 0.0.0.0:7424`.
+- [ ] `cs_appsec_reqs_total{appsec_engine="0.0.0.0:7424/observe"}` counts at about the
+      federation routers' rate; `{host="ingress"} |= "appsecQuery"` stays quiet.
+- [ ] A scanner probe on a covered route now gets a 403 (ingress's access log, e.g.
+      `{host="ingress"} |= "/.env" |= " 403 "`).
+- [ ] Federation still flows: Matrix (`matrix-waf-observe` 200s, messages from other
+      servers arrive), Sharkey and PeerTube inboxes answer 202 as before.
+
+Rollback: set the two `Block` options back to `false` on ingress (sites pass again
+whatever AppSec does), or add `snyssen/appsec-observe` back last on 7423 (no blocking).
+
+### 3b — bans (once 3a is checked)
+
+AppSec matches lead to firewall bans of the source IP only once these hold:
+
+- [ ] `CancelEvent()` keeps the federation listener's matches away from the scenarios.
+      The docs describe it as "prevent … to create a crowdsec event", not explicitly as
+      bypassing scenarios. Check: for a federation match (rule hits on `7424/observe`),
+      `cscli alerts list -s crowdsecurity/appsec-vpatch` shows no (simulated) alert for
+      that IP. If it does, filter the federation listener out of the scenarios another
+      way before going on.
+- [ ] Who the simulated bans would have hit is only scanners:
+      `cscli alerts list -s crowdsecurity/appsec-vpatch --since 168h` (and
+      `appsec-native`, `appsec-generic-test`) on apps-01, IPs checked like in Phase 2.
+      74 `appsec-vpatch` alerts were recorded in week 1.
+
+Then delete `simulation.yaml` and its mount in `docker-compose.yaml`.
+
+### 3c — federation (after ≥ 2 weeks of 3a)
+
+Review the federation listener like Phase 2: rule hits on `7424/observe`, the matched
+requests, attack vs false positive. ActivityPub notes carry user-written HTML, so
+expect generic XSS rules to need exceptions. Per path, either move it to the enforced
+`crowdsec-waf` (with any `on_match` exceptions in a `snyssen/` config on 7423), or
+keep it observed with the reason next to it.
 
 ## Open checks (resolve during Phase 1)
 

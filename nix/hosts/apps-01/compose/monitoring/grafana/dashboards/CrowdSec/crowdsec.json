@@ -33,7 +33,7 @@
   "panels": [
     {
       "type": "row",
-      "title": "AppSec on ingress (port 7423)",
+      "title": "AppSec on ingress (7423 enforced, 7424/observe federation)",
       "id": 1,
       "collapsed": false,
       "gridPos": {
@@ -174,7 +174,7 @@
       "type": "stat",
       "title": "Requests blocked",
       "id": 4,
-      "description": "Requests AppSec answered with a block. Zero while the listener only observes; Phase 3 enforces.",
+      "description": "Requests AppSec answered with a block: ingress's enforced routes (7423) since Phase 3. The federation listener never blocks.",
       "datasource": {
         "type": "prometheus",
         "uid": "Lxg23YOVk"
@@ -498,7 +498,7 @@
             "type": "prometheus",
             "uid": "Lxg23YOVk"
           },
-          "expr": "sum(rate(traefik_router_requests_total{instance=\"ingress\", router!~\".*-waf-exempt@file|traefik-dashboard@file|ping@file|prometheus-node-exporter@file\"}[$__rate_interval]))",
+          "expr": "sum(rate(traefik_router_requests_total{instance=\"ingress\", router!~\".*-waf-(exempt|observe)@file|traefik-dashboard@file|ping@file|prometheus-node-exporter@file\"}[$__rate_interval]))",
           "refId": "B",
           "editorMode": "code",
           "legendFormat": "ingress, WAF-covered routers",
@@ -585,7 +585,7 @@
             "type": "prometheus",
             "uid": "Lxg23YOVk"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(traefik_router_request_duration_seconds_bucket{instance=\"ingress\", router!~\".*-waf-exempt@file|traefik-dashboard@file|ping@file|prometheus-node-exporter@file\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(traefik_router_request_duration_seconds_bucket{instance=\"ingress\", router!~\".*-waf-(exempt|observe)@file|traefik-dashboard@file|ping@file|prometheus-node-exporter@file\"}[$__rate_interval])))",
           "refId": "C",
           "editorMode": "code",
           "legendFormat": "ingress p95, WAF-covered routers",
@@ -597,7 +597,7 @@
       "type": "table",
       "title": "Rule hits by rule (selected range)",
       "id": 10,
-      "description": "Which rules would have blocked (in-band) or only alerted (out-of-band). Classify each one as attack or false positive: see Phase 2 in docs/plans/crowdsec-appsec.md.",
+      "description": "Per listener: 0.0.0.0:7423/ is ingress's enforced routes (in-band hits were blocked), 0.0.0.0:7424/observe the federation routes (observe-only, nothing blocked). Classify each one as attack or false positive: see docs/plans/crowdsec-appsec.md.",
       "datasource": {
         "type": "prometheus",
         "uid": "Lxg23YOVk"
@@ -635,7 +635,8 @@
             "renameByName": {
               "Value": "Hits",
               "rule_name": "Rule",
-              "type": "Band"
+              "type": "Band",
+              "appsec_engine": "Listener"
             }
           }
         }
@@ -646,7 +647,7 @@
             "type": "prometheus",
             "uid": "Lxg23YOVk"
           },
-          "expr": "round(sum by (rule_name, type) ((increase(cs_appsec_rule_hits{appsec_engine=\"0.0.0.0:7423/\"}[$__range]) + (min_over_time(cs_appsec_rule_hits{appsec_engine=\"0.0.0.0:7423/\"}[$__range]) unless cs_appsec_rule_hits{appsec_engine=\"0.0.0.0:7423/\"} offset $__range)) or increase(cs_appsec_rule_hits{appsec_engine=\"0.0.0.0:7423/\"}[$__range]) or (cs_appsec_rule_hits{appsec_engine=\"0.0.0.0:7423/\"} unless cs_appsec_rule_hits{appsec_engine=\"0.0.0.0:7423/\"} offset $__range))) > 0",
+          "expr": "round(sum by (appsec_engine, rule_name, type) ((increase(cs_appsec_rule_hits{appsec_engine=~\".+\"}[$__range]) + (min_over_time(cs_appsec_rule_hits{appsec_engine=~\".+\"}[$__range]) unless cs_appsec_rule_hits{appsec_engine=~\".+\"} offset $__range)) or increase(cs_appsec_rule_hits{appsec_engine=~\".+\"}[$__range]) or (cs_appsec_rule_hits{appsec_engine=~\".+\"} unless cs_appsec_rule_hits{appsec_engine=~\".+\"} offset $__range))) > 0",
           "refId": "A",
           "editorMode": "code",
           "instant": true,
@@ -712,10 +713,10 @@
             "type": "prometheus",
             "uid": "Lxg23YOVk"
           },
-          "expr": "round(sum by (rule_name) ((increase(cs_appsec_rule_hits{appsec_engine=\"0.0.0.0:7423/\"}[$__interval]) + (min_over_time(cs_appsec_rule_hits{appsec_engine=\"0.0.0.0:7423/\"}[$__interval]) unless cs_appsec_rule_hits{appsec_engine=\"0.0.0.0:7423/\"} offset $__interval)) or increase(cs_appsec_rule_hits{appsec_engine=\"0.0.0.0:7423/\"}[$__interval]) or (cs_appsec_rule_hits{appsec_engine=\"0.0.0.0:7423/\"} unless cs_appsec_rule_hits{appsec_engine=\"0.0.0.0:7423/\"} offset $__interval))) > 0",
+          "expr": "round(sum by (appsec_engine, rule_name) ((increase(cs_appsec_rule_hits{appsec_engine=~\".+\"}[$__interval]) + (min_over_time(cs_appsec_rule_hits{appsec_engine=~\".+\"}[$__interval]) unless cs_appsec_rule_hits{appsec_engine=~\".+\"} offset $__interval)) or increase(cs_appsec_rule_hits{appsec_engine=~\".+\"}[$__interval]) or (cs_appsec_rule_hits{appsec_engine=~\".+\"} unless cs_appsec_rule_hits{appsec_engine=~\".+\"} offset $__interval))) > 0",
           "refId": "A",
           "editorMode": "code",
-          "legendFormat": "{{rule_name}}",
+          "legendFormat": "{{appsec_engine}} {{rule_name}}",
           "range": true
         }
       ]

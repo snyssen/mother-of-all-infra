@@ -1,0 +1,19 @@
+# AppSec (WAF) listener for ingress's federation routes (Matrix federation, the
+# ActivityPub inboxes of Sharkey and PeerTube): observe-only, see
+# docs/plans/crowdsec-appsec.md. Ingress's crowdsec-waf-observe middleware reaches it
+# at https://appsec.snyssen.be/observe, routed here by the crowdsec-appsec-observe
+# router in ../../default.nix.
+#
+# A listener of its own, separate from the enforced one on 7423 (appsec-ingress.yaml),
+# because a listener has a single remediation. snyssen/appsec-observe, listed last,
+# sets it to `allow` and cancels the events that would turn a match into a ban: a false
+# positive on federation must not get a remote server's IP banned at the firewall.
+# Matches still show per rule in cs_appsec_rule_hits{appsec_engine="0.0.0.0:7424/observe"}.
+source: appsec
+listen_addr: 0.0.0.0:7424
+path: /observe
+appsec_configs:
+  - crowdsecurity/appsec-default
+  - snyssen/appsec-observe
+labels:
+  type: appsec

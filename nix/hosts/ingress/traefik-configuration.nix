@@ -12,10 +12,12 @@ let
   # Public routers that skip CrowdSec AppSec (the crowdsec-waf middleware) entirely.
   # Give the reason next to each one.
   wafExempt = [ ];
-  # Paths that skip AppSec on an otherwise covered router: a second router per entry,
-  # same service, without the middleware. Both are server-to-server federation, where a
-  # false positive silently breaks federation instead of showing anyone an error.
-  wafExemptPaths = {
+  # Paths checked in observe mode only, on an otherwise enforced router: a second
+  # router per entry, same service, with crowdsec-waf-observe instead of crowdsec-waf.
+  # All server-to-server federation, where a false positive silently breaks federation
+  # instead of showing anyone an error. Observed since 2026-12-04 (Phase 3a of
+  # docs/plans/crowdsec-appsec.md); enforce per path once its data is clean.
+  wafObservePaths = {
     # Synapse federation and server keys. The client API stays covered.
     matrix = "PathPrefix(`/_matrix/federation`) || PathPrefix(`/_matrix/key`)";
     # Sharkey's ActivityPub inboxes (shared and per user): a third of ingress's traffic
@@ -24,6 +26,22 @@ let
     # PeerTube's ActivityPub inboxes: the shared one, and per account and channel. The
     # web UI, API and uploads stay covered.
     peertube = "Path(`/inbox`) || PathRegexp(`^/(accounts|video-channels)/[^/]+/inbox$`)";
+  };
+  # Settings shared by crowdsec-waf (enforced) and crowdsec-waf-observe (federation).
+  crowdsecWafCommon = {
+    enabled = true;
+    crowdsecMode = "appsec";
+    crowdsecAppsecEnabled = true;
+    # apps-01's Traefik, resolved like the backends below, through the split-horizon
+    # wildcard.
+    crowdsecAppsecScheme = "https";
+    crowdsecAppsecHost = "appsec.snyssen.be";
+    crowdsecAppsecKeyFile = config.sops.secrets."crowdsec/appsec_key".path;
+    # 1 MiB of each body is inspected; 10 MiB by default.
+    crowdsecAppsecBodyLimit = 1048576;
+    # Bodies that cannot be buffered (no Content-Length) go through with a
+    # headers-only check instead of being blocked.
+    crowdsecAppsecUnreadableBodyBlock = false;
   };
   # These allow proxying web services to the apps server without middleware or complex rules.
   # Unlike the TCP/UDP definitions below, HTTP backends are configured from these hostnames
@@ -132,24 +150,28 @@ in
         ];
       };
       # `appsec` mode: AppSec checks only, no per-request decision lookups, since this
-      # host's crowdsec-firewall-bouncer already enforces bans.
-      crowdsec-waf.plugin.crowdsec-bouncer = {
-        enabled = true;
-        crowdsecMode = "appsec";
-        crowdsecAppsecEnabled = true;
+      # host's crowdsec-firewall-bouncer already enforces bans. Enforcing (Phase 3 of
+      # docs/plans/crowdsec-appsec.md): a matching request gets a 403.
+      crowdsec-waf.plugin.crowdsec-bouncer = crowdsecWafCommon // {
         # apps-01's Traefik, which routes it to the listener on 7423 (see the
         # crowdsec-appsec-ingress router in apps-01's compose/crowdsec/default.nix).
-        # Resolved like the backends below, through the split-horizon wildcard.
-        crowdsecAppsecScheme = "https";
-        crowdsecAppsecHost = "appsec.snyssen.be";
         crowdsecAppsecPath = "/";
-        crowdsecAppsecKeyFile = config.sops.secrets."crowdsec/appsec_key".path;
-        # 1 MiB of each body is inspected; 10 MiB by default.
-        crowdsecAppsecBodyLimit = 1048576;
-        # Bodies that cannot be buffered (no Content-Length) go through with a
-        # headers-only check instead of being blocked.
-        crowdsecAppsecUnreadableBodyBlock = false;
-        # Fail open while the trial runs; decided in Phase 3 of the plan.
+        # Fail closed: when AppSec cannot answer, the request is refused rather than
+        # let through uninspected, so an attacker cannot just outlast the engine.
+        # Unreachable almost always means apps-01 or the tailnet is down, when the
+        # backends are unreachable anyway. Since plugin v1.8, FailureBlock also covers
+        # a 401: a bouncer key out of sync between apps-01 and ingress refuses every
+        # public request. Rotate crowdsec/appsec_key on both hosts together. Both cases
+        # alert (AppsecNotInspecting, AppsecPluginErrors).
+        crowdsecAppsecFailureBlock = true;
+        crowdsecAppsecUnreachableBlock = true;
+      };
+      # The federation paths (wafObservePaths): checked against the observe-only
+      # listener on 7424, which never blocks. Fails open, so federation never depends
+      # on AppSec being up.
+      crowdsec-waf-observe.plugin.crowdsec-bouncer = crowdsecWafCommon // {
+        # The crowdsec-appsec-observe router on apps-01, same host.
+        crowdsecAppsecPath = "/observe";
         crowdsecAppsecFailureBlock = false;
         crowdsecAppsecUnreachableBlock = false;
       };
@@ -182,14 +204,15 @@ in
       }) proxiedWebServices)
       (lib.mapAttrs' (
         svcName: paths:
-        lib.nameValuePair "${svcName}-waf-exempt" {
+        lib.nameValuePair "${svcName}-waf-observe" {
           entryPoints = [ "websecure" ];
           rule = "Host(`${proxiedWebServices.${svcName}}`) && (${paths})";
           service = svcName;
+          middlewares = [ "crowdsec-waf-observe" ];
           # Above the router it carves paths out of, whatever the rules' lengths.
           priority = 1000;
         }
-      ) wafExemptPaths)
+      ) wafObservePaths)
     ];
     http.services = lib.mkMerge [
       {

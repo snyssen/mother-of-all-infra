@@ -10,9 +10,9 @@ services:
       - ./crowdsec/acquis.d:/etc/crowdsec/acquis.d:ro
       - ./crowdsec/self-whitelist.yaml:/etc/crowdsec/parsers/s02-enrich/self-whitelist.yaml:ro
       - ./crowdsec/binary-cache-whitelist.yaml:/etc/crowdsec/parsers/s02-enrich/binary-cache-whitelist.yaml:ro
-      # Ingress AppSec trial (docs/plans/crowdsec-appsec.md): the observe-only config
-      # used by acquis.d/appsec-ingress.yaml, and the simulation that keeps AppSec
-      # matches from turning into bans meanwhile.
+      # Ingress AppSec (docs/plans/crowdsec-appsec.md): the observe-only config used by
+      # the federation listener (acquis.d/appsec-federation.yaml), and the simulation
+      # that keeps AppSec matches from turning into bans until Phase 3b.
       - ./crowdsec/appsec-configs/appsec-observe.yaml:/etc/crowdsec/appsec-configs/appsec-observe.yaml:ro
       - ./crowdsec/simulation.yaml:/etc/crowdsec/simulation.yaml:ro
       # Only the declared static config is mounted read-only — the enable-symlinks for

@@ -26,6 +26,34 @@ groups:
             ones. A 403 / "access forbidden" means the LAPI does not accept its API key.
           dashboard_uid: snzr5f7
 
+      # ingress's CrowdSec plugin could not get an answer from AppSec: unreachable
+      # (TLS, DNS, timeout, a 502/503/504 from apps-01's Traefik) or an unexpected
+      # status (a 401 for a bouncer key out of sync). On the enforced routes that
+      # request was refused; on federation (observe) it went through uninspected.
+      # Deploys of apps-01 cause a few, hence the threshold and the `for`.
+      - alert: AppsecPluginErrors
+        expr: |
+          sum by (msg) (
+            count_over_time(
+              {host="ingress", unit="traefik.service"}
+                |= "CrowdsecBouncerTraefikPlugin"
+                | logfmt
+                | level="ERROR"
+              [5m])
+          ) > 5
+        for: 10m
+        labels:
+          severity: error
+          priority: high
+        annotations:
+          summary: "ingress's CrowdSec plugin keeps failing to query AppSec ({{ $labels.msg }})"
+          description: >-
+            The enforced public routes refuse the requests whose check failed.
+            appsecQuery:unreachable: apps-01's CrowdSec or the appsec.snyssen.be route.
+            An unexpected status, 401 in particular: the bouncer key differs between
+            apps-01 and ingress.
+          dashboard_uid: crowdsec
+
   - name: memory
     rules:
       # systemd-oomd (nix/hosts/apps-01/oomd.nix) killed a container or service under

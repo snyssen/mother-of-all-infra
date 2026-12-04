@@ -139,6 +139,20 @@ in
           # the access log they would also feed CrowdSec's own HTTP scenarios.
           observability:
             accessLogs: false
+        # The observe-only listener for ingress's federation routes
+        # (crowdsec-waf-observe on ingress; acquis.d/appsec-federation.yaml). Same host,
+        # its own path: no new name, so no new certificate.
+        crowdsec-appsec-observe:
+          rule: "Host(`appsec.${config.domains.main}`) && Path(`/observe`)"
+          entryPoints:
+            - websecure
+          service: crowdsec-appsec-observe
+          middlewares:
+            - ingress-only
+          tls:
+            certResolver: le_main
+          observability:
+            accessLogs: false
       services:
         crowdsec:
           loadBalancer:
@@ -152,8 +166,12 @@ in
           loadBalancer:
             servers:
               - url: "http://crowdsec:7423"
+        crowdsec-appsec-observe:
+          loadBalancer:
+            servers:
+              - url: "http://crowdsec:7424"
       middlewares:
-        # Only ingress calls the AppSec listener on 7423. The bouncer key is still
+        # Only ingress calls the AppSec listeners (7423, 7424). The bouncer key is still
         # required on top; this keeps the endpoint closed to the rest of the tailnet.
         ingress-only:
           ipAllowList:
