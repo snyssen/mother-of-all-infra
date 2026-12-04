@@ -48,10 +48,10 @@
     // three releases. Branch refs (nixos-26.05, release-26.05) do not match and stay
     // with the nix manager.
     //
-    // These PRs change flake.nix only; the hosted app cannot run `nix flake update`.
-    // Nix re-locks the changed input by itself on the next evaluation, so CI and builds
-    // already use the new tag; commit the flake.lock that the first local build writes,
-    // or let lock file maintenance pick it up.
+    // These bumps change flake.nix only: the hosted app cannot run `nix flake update`,
+    // and argunix evaluates in pure mode, which refuses to re-lock a changed input. The
+    // renovate-relock workflow (.github/workflows/renovate-relock.yml) commits the
+    // relocked flake.lock to the branch.
     {
       "customType": "regex",
       "description": "Semver tag refs of GitHub flake inputs",
@@ -65,6 +65,10 @@
   "lockFileMaintenance": {
     "enabled": true
   },
+  // The renovate-relock workflow's commits on Renovate's branches. Without this,
+  // Renovate treats a branch with someone else's commit as edited by hand and stops
+  // rebasing or updating it.
+  "gitIgnoredAuthors": ["41898282+github-actions[bot]@users.noreply.github.com"],
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional"
 }

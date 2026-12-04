@@ -1,0 +1,58 @@
+name: Relock flake inputs on Renovate branches
+# Renovate's regex manager bumps version tags in flake.nix (see customManagers in
+# renovate.json5), but the hosted Renovate app cannot run `nix flake update`, so its PRs
+# leave flake.lock behind. argunix evaluates in pure mode, which refuses to re-lock a
+# changed input ("cannot update unlocked flake input ... in pure mode"), so those PRs
+# fail until the lock follows. This job does that: `nix flake lock` only re-locks
+# inputs whose spec in flake.nix no longer matches flake.lock, and is a no-op otherwise.
+#
+# Commits made with GITHUB_TOKEN (API included) do not trigger workflows, so this cannot loop; argunix
+# still gets the push and evaluates the relocked commit. Renovate ignores this bot's
+# commits (gitIgnoredAuthors in renovate.json5), so it keeps rebasing the branch, after
+# which this job simply runs again.
+on:
+  push:
+    branches:
+      - "renovate/**"
+
+permissions:
+  contents: write
+
+jobs:
+  relock:
+    name: Relock flake inputs
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Relock changed inputs
+        run: nix flake lock
+      # Committed through the API rather than `git push`, so GitHub signs it (Verified),
+      # like Renovate's own commits; a runner has no signing key. GitHub makes
+      # github-actions[bot] the author. expectedHeadOid makes the call fail instead of
+      # overwriting anything if the branch moved since this run started.
+      - name: Commit the lock file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          if git diff --quiet -- flake.lock; then
+            echo "flake.lock already matches flake.nix"
+            exit 0
+          fi
+          jq -n \
+            --arg repo "$REPO" \
+            --arg branch "$BRANCH" \
+            --arg head "$(git rev-parse HEAD)" \
+            --arg contents "$(base64 -w0 flake.lock)" \
+            '{
+              query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid url } } }",
+              variables: { input: {
+                branch: { repositoryNameWithOwner: $repo, branchName: $branch },
+                message: { headline: "chore(deps): relock flake inputs changed by renovate" },
+                expectedHeadOid: $head,
+                fileChanges: { additions: [ { path: "flake.lock", contents: $contents } ] }
+              } }
+            }' > request.json
+          gh api graphql --input request.json --jq '.data.createCommitOnBranch.commit.url'
