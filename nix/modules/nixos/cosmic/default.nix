@@ -65,6 +65,8 @@ in
         ''
       ))
 
+      gparted
+
       # Screen recording
       gst_all_1.gstreamer # dependency
       obs-studio
