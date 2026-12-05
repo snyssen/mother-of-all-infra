@@ -12,9 +12,12 @@ services:
       - ./crowdsec/binary-cache-whitelist.yaml:/etc/crowdsec/parsers/s02-enrich/binary-cache-whitelist.yaml:ro
       # Ingress AppSec (docs/plans/crowdsec-appsec.md): the observe-only config used by
       # the federation listener (acquis.d/appsec-federation.yaml), and the simulation
-      # that keeps AppSec matches from turning into bans until Phase 3b.
+      # that keeps AppSec matches from turning into bans (Phase 3b, and CRS in Phase 4).
       - ./crowdsec/appsec-configs/appsec-observe.yaml:/etc/crowdsec/appsec-configs/appsec-observe.yaml:ro
       - ./crowdsec/simulation.yaml:/etc/crowdsec/simulation.yaml:ro
+      # Our CRS plugin (exclusions and scoping, Phase 4). Nested inside the data volume
+      # below, next to the hub-installed plugins (crs-plugins/nextcloud/, …).
+      - ./crowdsec/crs-plugins/snyssen:/var/lib/crowdsec/data/crs-plugins/snyssen:ro
       # Only the declared static config is mounted read-only — the enable-symlinks for
       # collections/parsers installed via COLLECTIONS below land in the container's own
       # writable layer, reinstalled fresh (idempotently) on every start, not a
@@ -40,7 +43,14 @@ services:
       # crowdsecurity/nextcloud is deliberately absent: this host's Nextcloud logs via
       # Apache's ErrorLog (see nextcloud/extra-config.nix), whose prefix breaks the
       # parser's JsonExtract on the raw line.
-      - COLLECTIONS=crowdsecurity/linux crowdsecurity/traefik LePresidente/authelia LePresidente/jellyfin gauth-fr/immich andreasbrett/paperless-ngx LePresidente/gitea crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules
+      # crowdsecurity/crs-4.31 is OWASP CRS (Phase 4 of docs/plans/crowdsec-appsec.md):
+      # the rules, the out-of-band config, and the crowdsec-appsec-outofband scenario.
+      # The version is in the name: a newer CRS ships as a new crs-<version> collection.
+      # Renovate's crowdsec-crs datasource (renovate.json5) opens a PR bumping it here
+      # and in acquis.d/ together, never automerged.
+      # crowdsecurity/appsec-crs-exclusion-plugin-nextcloud: CRS's Nextcloud exclusions,
+      # limited to cloud.snyssen.be by crowdsec/crs-plugins/snyssen/snyssen-config.conf.
+      - COLLECTIONS=crowdsecurity/linux crowdsecurity/traefik LePresidente/authelia LePresidente/jellyfin gauth-fr/immich andreasbrett/paperless-ngx LePresidente/gitea crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/crs-4.31 crowdsecurity/appsec-crs-exclusion-plugin-nextcloud
       # Never ban RFC1918 sources — a safety net for app logs that report the proxy's
       # docker IP instead of the real client when trusted proxies are misconfigured.
       - PARSERS=crowdsecurity/whitelists

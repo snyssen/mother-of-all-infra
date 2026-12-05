@@ -22,6 +22,15 @@ pre-commit-setup:
 ssh-connect +hosts:
   for host in {{hosts}}; do ssh "$host" echo "connected to $host."; done
 
+# Run cscli in apps-01's CrowdSec container over SSH (e.g. `just apps-cscli alerts list --since 2h`)
+[positional-arguments]
+apps-cscli +args:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  # ssh joins its arguments into one remote command line: quote each one so arguments
+  # with spaces or shell characters reach cscli intact.
+  ssh root@apps-01 docker exec crowdsec-crowdsec-1 cscli $(printf '%q ' "$@")
+
 # Generate age key for current host, for use with SOPS
 sops-gen-privkey privKeyPath="~/.ssh/id_ed25519" ageKeyPath="~/.config/sops/age/keys.txt":
   mkdir -p $(dirname {{ ageKeyPath }})

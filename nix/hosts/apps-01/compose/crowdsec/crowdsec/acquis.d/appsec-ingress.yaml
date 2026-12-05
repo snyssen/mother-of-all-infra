@@ -2,12 +2,20 @@
 # Ingress reaches it over the tailnet through apps-01's Traefik, on the
 # crowdsec-appsec-ingress route in ../../default.nix. See docs/plans/crowdsec-appsec.md.
 #
-# Enforcing since Phase 3 (crowdsecurity/appsec-default alone: matching requests get a
-# 403). It observed from 2026-11-27 to 12-04 with snyssen/appsec-observe listed last;
-# that config now serves the federation listener (appsec-federation.yaml) instead.
+# Enforcing since Phase 3 (crowdsecurity/appsec-default: matching requests get a 403).
+# It observed from 2026-11-27 to 12-04 with snyssen/appsec-observe listed last; that
+# config now serves the federation listener (appsec-federation.yaml) instead.
+#
+# Phase 4, step 1: OWASP CRS in detection. crowdsecurity/crs-4.31 runs CRS out-of-band
+# only, so it never blocks or delays a request; each request over the anomaly threshold
+# raises an alert (its on_match SendAlert()) naming the CRS rules it hit, and feeds the
+# crowdsecurity/crowdsec-appsec-outofband scenario, kept in simulation by
+# ../simulation.yaml. Its default_remediation (ban, last declared wins) is the same as
+# appsec-default's, so in-band blocking is unchanged.
 source: appsec
 listen_addr: 0.0.0.0:7423
 appsec_configs:
   - crowdsecurity/appsec-default
+  - crowdsecurity/crs-4.31
 labels:
   type: appsec

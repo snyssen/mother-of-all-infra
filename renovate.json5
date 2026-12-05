@@ -35,8 +35,32 @@
       "matchPackageNames": "lscr.io/linuxserver/lidarr",
       // Only allow upgrading one major version up
       "allowedVersions": "<={{add major 1}}"
+    },
+    // OWASP CRS for CrowdSec AppSec (see the crowdsec-crs datasource below): out of the
+    // non-major group and never automerged. A CRS bump can rename the rule IDs and
+    // variables our exclusions target, so each one gets its own PR and a look.
+    {
+      "matchDatasources": ["custom.crowdsec-crs"],
+      "groupName": "OWASP CRS",
+      "automerge": false,
+      "prBodyNotes": [
+        "Before merging: check the CRS exclusions against the new version's rule IDs and variables (docs/plans/crowdsec-appsec.md, Phase 4)."
+      ]
     }
   ],
+  "customDatasources": {
+    // CrowdSec hub collections crowdsecurity/crs-<major>.<minor>, one per CRS release:
+    // the version is in the collection name, so no built-in datasource sees it. The
+    // hub index lists the published ones; it has no dates, which is fine with
+    // minimumReleaseAgeBehaviour "timestamp-optional" below.
+    "crowdsec-crs": {
+      "defaultRegistryUrlTemplate": "https://hub-cdn.crowdsec.net/master/.index.json",
+      "format": "json",
+      "transformTemplates": [
+        "{\"releases\": [$keys(collections)[$contains($, /^crowdsecurity\\/crs-[0-9]+\\.[0-9]+$/)].{\"version\": $substringAfter($, \"crowdsecurity/crs-\")}]}"
+      ]
+    }
+  },
   "nix": {
     "enabled": true
   },
@@ -60,6 +84,21 @@
         "url = \"github:(?<depName>[^/\"]+/[^/\"]+)/(?<currentValue>v?\\d+\\.\\d+\\.\\d+)\""
       ],
       "datasourceTemplate": "github-tags"
+    },
+    // OWASP CRS version in apps-01's CrowdSec stack: the COLLECTIONS entry and the
+    // AppSec acquisition files (crowdsecurity/crs-4.31, and later crs-4.31-inband). All
+    // matches share one depName, so they bump together in one PR.
+    {
+      "customType": "regex",
+      "description": "OWASP CRS collections from the CrowdSec hub",
+      "managerFilePatterns": [
+        "/(^|/)compose/crowdsec/docker-compose\\.yaml$/",
+        "/(^|/)compose/crowdsec/crowdsec/acquis\\.d/[^/]+\\.yaml$/"
+      ],
+      "matchStrings": ["crowdsecurity/crs-(?<currentValue>\\d+\\.\\d+)"],
+      "depNameTemplate": "crowdsecurity/crs",
+      "datasourceTemplate": "custom.crowdsec-crs",
+      "versioningTemplate": "loose"
     }
   ],
   "lockFileMaintenance": {

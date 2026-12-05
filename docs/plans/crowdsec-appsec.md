@@ -2,7 +2,9 @@
 
 Status: **Phase 3a deployed 2026-12-04 07:46 UTC** (block in-band on the covered
 routes, observe the federation paths; bans in 3b, federation review in 3c from
-2026-12-18). Phase 1 ran from 2026-11-27 13:50;
+2026-12-18). Phase 4 (OWASP CRS) step 1, detection, deployed 2026-12-05 19:37 UTC; tuning
+review (step 2) from 2026-12-19.
+Phase 1 ran from 2026-11-27 13:50;
 Phase 2 was cut to one week (see its notes). Plugin v1.8.2 on ingress since
 2026-12-04 07:17 UTC (connection reuse, see the latency note in Phase 2).
 
@@ -401,8 +403,11 @@ then ingress with `test`, then `switch`. Check after deploy:
       ten minutes, failing open.
 - [x] `cs_appsec_reqs_total{appsec_engine="0.0.0.0:7424/observe"}` counts the
       federation requests; `{host="ingress"} |= "appsecQuery"` quiet since 07:46.
-- [ ] A scanner probe on a covered route now gets a 403 (ingress's access log, e.g.
-      `{host="ingress"} |= "/.env" |= " 403 "`).
+- [x] A scanner probe on a covered route now gets a 403. 2026-12-05, last 24 h:
+      `cs_appsec_block_total` on 7423 is 953, exactly the sum of the in-band rule hits
+      (`vpatch-env-access` 786, `vpatch-git-config` 134, `vpatch-symfony-profiler` 28,
+      CVE-2025-55182 4, `generic-wordpress-uploads-listing` 1), all scanner probes.
+      The out-of-band `experimental-no-user-agent` (136) blocks nothing, as expected.
 - [x] Federation still flows: `matrix-waf-observe` 200s, `social-waf-observe` 202s,
       `peertube-waf-observe` 204s, as before the switch.
 
@@ -424,7 +429,9 @@ AppSec matches lead to firewall bans of the source IP only once these hold:
       `appsec-native`, `appsec-generic-test`) on apps-01, IPs checked like in Phase 2.
       74 `appsec-vpatch` alerts were recorded in week 1.
 
-Then delete `simulation.yaml` and its mount in `docker-compose.yaml`.
+Then drop these three from `simulation.yaml`'s exclusions. Since Phase 4 it also holds
+`crowdsec-appsec-outofband` (CRS), so the file and its mount go only once that one is
+dropped too (Phase 4, step 3).
 
 ### 3c — federation (after ≥ 2 weeks of 3a)
 
@@ -433,6 +440,154 @@ requests, attack vs false positive. ActivityPub notes carry user-written HTML, s
 expect generic XSS rules to need exceptions. Per path, either move it to the enforced
 `crowdsec-waf` (with any `on_match` exceptions in a `snyssen/` config on 7423), or
 keep it observed with the reason next to it.
+
+## Phase 4 — OWASP CRS (written 2026-12-05)
+
+`appsec-default` covers known CVEs (`vpatch-*`) and a few generic probes. The OWASP Core
+Rule Set adds generic detection: SQL injection, XSS, path traversal, RCE, protocol
+abuse. That is the layer for apps with no virtual patch yet. Goal: CRS **blocking**
+in-band on the enforced routes (7423), reached through detection and tuning, because
+CRS is far noisier than virtual patching. It scores each request across many rules and
+acts above an anomaly threshold (5 by default, paranoia level 1). Expected false
+positives on our routes:
+
+- **Forgejo**: git over HTTPS posts `application/x-git-upload-pack-request` and
+  `…-receive-pack-request` bodies, outside CRS's allowed content types (920420), and
+  issue bodies and diffs full of shell and SQL.
+- **Matrix, Sharkey, PeerTube clients**: user-written text and HTML in JSON bodies (XSS
+  and injection rules), media uploads with unusual content types.
+- **Immich, Paperless, Nextcloud**: binary or multipart uploads; WebDAV methods
+  (`PROPFIND` and others, 911100). CrowdSec ships a Nextcloud exclusion plugin
+  (`crowdsecurity/appsec-crs-exclusion-plugin-nextcloud`).
+
+Bodies over 1 MiB are not inspected (`crowdsecAppsecBodyLimit`, unreadable bodies pass),
+so large uploads are out of scope whatever CRS does. Kept as is: raising it costs
+memory and latency on uploads.
+
+Which hub items: `crowdsecurity/crs-4.31` (rules, the out-of-band config, the
+`crowdsec-appsec-outofband` scenario) and later `crowdsecurity/crs-4.31-inband`. Not the
+older `crowdsecurity/appsec-crs` / `-inband` collections the CrowdSec blog uses: they ship
+a very old CRS (`appsec-crs` still loads CRS 4.0.0-rc1). Only one CRS version installed at
+a time. The version is in the collection name, so Renovate tracks it through a custom
+datasource reading the hub index (`crowdsec-crs` in `renovate.json5`): one PR bumping
+`COLLECTIONS` and the acquisition files together, outside the non-major group and never
+automerged. Before merging one, re-check the exclusions: rule IDs and variables can
+change between CRS versions. The hub listed only `crs-4.31` on 2026-12-05, so an old
+version may be pulled once a new one ships, and a stale pin could then fail to install.
+
+The federation listener (7424) gets no CRS in this phase: 3c reviews it with
+`appsec-default` first, and ActivityPub bodies are user-written HTML, the worst case for
+CRS. Revisit after 3c.
+
+### Step 1 — detection (written 2026-12-05)
+
+apps-01 (`compose/crowdsec/`):
+
+1. `docker-compose.yaml`: `crowdsecurity/crs-4.31` added to `COLLECTIONS`.
+2. `acquis.d/appsec-ingress.yaml` (7423): `crowdsecurity/crs-4.31` listed after
+   `appsec-default`. That config runs CRS **out-of-band** only: evaluated after the
+   bouncer has its answer, so it neither blocks nor delays a request. Its
+   `default_remediation` is `ban`, like `appsec-default`'s (last declared wins), so
+   in-band blocking is unchanged. Its `on_match` calls `SendAlert()` for each
+   out-of-band match: an alert naming the CRS rules and the anomaly score, which is
+   what tuning needs.
+3. `simulation.yaml`: `crowdsecurity/crowdsec-appsec-outofband` added. Live, it bans an
+   IP after more than 5 CRS-matching requests (leaky bucket, capacity 5, 30 s leak), and a
+   false positive would ban your own client at the firewall. It also counts
+   `appsec-default`'s out-of-band matches (`experimental-no-user-agent`, ~136/day on
+   7423), which until now fed no scenario.
+
+Nothing changes on ingress. Deploy apps-01 only. Check after deploy:
+
+Deployed 2026-12-05 19:37 UTC.
+
+- [x] CRS loaded: CrowdSec downloaded `crs/4.31.0/*`, and 7423 now reports `Loaded 3
+      outofband rules` (all of CRS counts as one) where the federation listener still
+      reports 2. Loading CRS also logs ~530 `conflicting id <n> for rule  !` warnings on
+      7423 at each start, and three "no file matched pattern …crs-plugins…" warnings
+      (no plugins yet). Both look harmless; ignore them when reading start-up logs.
+- [x] `cscli simulation status` lists `crowdsecurity/crowdsec-appsec-outofband`
+      (2026-12-05, with the three AppSec scenarios of 3b). The CRS alerts carry no
+      decision in `cscli alerts list`. The first CRS alerts with a source in view were
+      all one scanner (93.123.109.55, `lfi: 5`, alongside `vpatch-git-config` probes):
+      CRS catches what virtual patching already blocks, plus the probes it misses.
+      Each out-of-band match is its own alert, so `cscli alerts list` needs `-l 0` (the
+      default shows the latest 50) and a filter to see past a scanner's burst.
+- [x] CRS matches arrive as alerts with no decision: `cs_alerts{kind="waf"}` gained
+      `anomaly score out-of-band: anomaly: 5` (3) and `…: 10` (2) within minutes, and
+      `cs_active_decisions{origin="crowdsec"}` has none from CRS.
+- [x] CRS hits appear per CRS rule ID in `cs_appsec_rule_hits` (`type="outofband"`),
+      with the bookkeeping rules alongside the real ones: `901340` (initialisation),
+      `949110` (inbound anomaly score exceeded), `980170` (correlation). The first real
+      one was `920600` (illegal `Accept` header charset parameter), at score 5, exactly
+      the threshold. The dashboard's rule-hits panel works as is.
+- [x] Cost: enforced-route p50 latency on ingress unchanged (~80 ms, 15 min windows);
+      CrowdSec CPU unchanged (~2 % of a core). Memory up from ~110 MB to ~330 MB working
+      set; apps-01 still has 47 % available.
+
+Restarting CrowdSec (as every apps-01 deploy touching the stack does) still costs a few
+seconds of refused public requests: at 19:37:29 one request failed the bouncer key
+check because the LAPI was still busy starting, and the fail-closed `crowdsec-waf`
+refuses it. Known since 3a, unchanged by CRS.
+
+Rollback: remove `crowdsecurity/crs-4.31` from the acquisition file (the collection can
+stay installed; unused, it does nothing).
+
+Added to step 1 on 2026-12-05, so that tuning starts without Nextcloud's known noise:
+
+- `crowdsecurity/appsec-crs-exclusion-plugin-nextcloud` in `COLLECTIONS`: CRS's own
+  Nextcloud exclusions plugin (WebDAV methods and content types, uploads, …), dropped
+  into `crs-plugins/nextcloud/`.
+- `crowdsec/crs-plugins/snyssen/snyssen-config.conf` (rule 9900010): that plugin is on
+  for every host by default; this turns it off unless the `Host` is `cloud.snyssen.be`.
+- Left off: the plugin's iOS upload workaround (a bypass risk, per the plugin; enable it
+  only if the Nextcloud iOS app's uploads show up among the alerts) and the server
+  crawler exclusions (Collabora and the like, keyed on the server's IP).
+
+Check after deploy:
+
+- [ ] The three "no file matched pattern …crs-plugins…" warnings are gone, and no
+      seclang parse error mentions `snyssen-config.conf` or `nextcloud`.
+- [ ] Nextcloud desktop or mobile sync over the public route raises no CRS alert
+      (`cscli alerts list --since 1h`), where WebDAV requests (`PROPFIND`, …) would
+      otherwise score on 911100.
+
+### Step 2 — tune (≥ 2 weeks of step 1)
+
+For every CRS alert: route (host), path, rule IDs, source. Sort each into attack vs
+false positive, like Phase 2. Then, per false positive, the narrowest exclusion that
+removes it:
+
+- a hub exclusion plugin where one exists, added to `COLLECTIONS` and scoped to its
+  host. Nextcloud's is in since step 1 (below);
+- otherwise our own CRS plugin, `crowdsec/crs-plugins/snyssen/` (mounted read-only at
+  `/var/lib/crowdsec/data/crs-plugins/snyssen/`, inside the data volume): a
+  `snyssen-before.conf` with `SecRule … ctl:RemoveTargetById=<id>;<target>` rules
+  scoped to a host or path (`SecRuleRemoveById` only for rules worthless on all
+  routes). Plugins apply to every route, so scoping is in the rule itself.
+- for a route that would need too many exclusions to be worth it (Forgejo is the
+  likely one): keep CRS out-of-band there. Write the decision down here with the reason.
+  How to exempt one host from in-band CRS (a `pre_eval` hook, or a separate listener)
+  is left to that point.
+
+Exit: a full week with only attacks among the CRS alerts on the routes that will block,
+and a reviewed list of the out-of-band alerts from `experimental-no-user-agent`.
+
+### Step 3 — block
+
+1. `COLLECTIONS`: `crowdsecurity/crs-4.31` → `crowdsecurity/crs-4.31-inband` (its own
+   collection: the in-band config, the same rules, and the `appsec-native` scenario
+   instead of `crowdsec-appsec-outofband`). Keep both if a route stays out-of-band.
+2. `acquis.d/appsec-ingress.yaml`: `crowdsecurity/crs-4.31` → `crowdsecurity/crs-4.31-inband`.
+   A request over the anomaly threshold then gets a 403 like a virtual-patch match, with
+   CRS evaluated in-band: some added latency on apps-01, to measure.
+3. Bans: CRS blocks then feed `appsec-native`, which 3b handles. If it is already out
+   of simulation by then, put it back in for the first week of CRS blocking, and only
+   drop it again once its simulated alerts show attackers only. Drop
+   `crowdsec-appsec-outofband` from `simulation.yaml` too, or keep it if a route stays
+   out-of-band and its alerts are not clean.
+
+Rollback: back to `crowdsecurity/crs-4.31` (detection) in the acquisition file.
 
 ## Open checks (resolve during Phase 1)
 
