@@ -2,6 +2,7 @@
 let
   composeFile = "${./.}/docker-compose.yaml";
   host = "social.${config.domains.main}";
+  gatusPush = import ../monitoring/gatus-push.nix { inherit config pkgs; };
 in
 {
   # uid 999 is the redis image's own user. Same mode as the legacy role created it with.
@@ -120,6 +121,49 @@ in
         set -euo pipefail
         install -d -m 0740 -o 991 -g 991 /mnt/bulk/sharkey/files
       '';
+    };
+  };
+
+  sops.secrets."compose-stacks/sharkey/cache_clean_token".sopsFile = ../../data/sharkey.yaml;
+
+  # Retention for remote media. Sharkey has no age-based cleanup, only the admin "clear
+  # remote files cache" job, which turns every cached remote file (avatars included)
+  # back into a link to its origin, served through the media proxy. Run monthly, the
+  # cache never holds more than about a month of remote media; notes are untouched.
+  #
+  # Never delete from /mnt/bulk/sharkey/files by hand: the drive_file rows stay, and
+  # every request for those files returns 500 (what happened in November 2026).
+  #
+  # The call only queues the job in Sharkey's Redis-backed queue, so a green heartbeat
+  # means "queued", not "done"; the job resumes on its own if the stack restarts
+  # mid-run. The token (an access token of the admin account, with only the admin
+  # drive write permission) goes in on stdin, so it never shows in a process list.
+  systemd.services.sharkey-clean-remote-files = {
+    description = "Queue Sharkey's clean-remote-files job";
+    after = [ "compose-sharkey.service" ];
+    serviceConfig.Type = "oneshot";
+    script = ''
+      if printf 'Authorization: Bearer %s\n' \
+           "$(cat ${config.sops.secrets."compose-stacks/sharkey/cache_clean_token".path})" \
+         | ${pkgs.curl}/bin/curl -fsS -m 30 --retry 3 -o /dev/null -H @- \
+             -H 'Content-Type: application/json' --data '{}' \
+             https://${host}/api/admin/drive/clean-remote-files; then
+        ${gatusPush} jobs_sharkey-remote-cache-clean true
+      else
+        ${gatusPush} jobs_sharkey-remote-cache-clean false
+        exit 1
+      fi
+    '';
+  };
+
+  systemd.timers.sharkey-clean-remote-files = {
+    description = "Monthly clean of Sharkey's remote files cache";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      # The 1st at 04:00, clear of the 00:30 backups, which stop the stack.
+      OnCalendar = "*-*-01 04:00:00";
+      # A missed run should still happen: the call is cheap and the work is Sharkey's.
+      Persistent = true;
     };
   };
 }

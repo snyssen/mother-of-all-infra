@@ -194,6 +194,14 @@ let
       inherit token;
       heartbeat.interval = "26h";
     }
+    {
+      # Pushed by sharkey-clean-remote-files (compose/sharkey) after each monthly run,
+      # success or not. 32 days, in hours: Go durations have no "d".
+      name = "sharkey remote cache clean";
+      group = "jobs";
+      inherit token;
+      heartbeat.interval = "768h";
+    }
   ]
   # One per Backrest plan, pushed by its hooks (backrest.nix), as prod's autorestic
   # pushed one per location. Daily backups; 26h is prod's 24h + 2h of leeway.
