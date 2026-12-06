@@ -16,14 +16,17 @@ let
   # the UIs show. `host` is the camera's LAN address, reached over the LAN as
   # hypervisor-01's NFS mount is. `stream` (optional) is how its video is fetched,
   # "rtsp" (the default) or "flv": see `sources` in frigate-config.nix for which suits
-  # which model. `settings` (optional) is merged over the camera's generated config in
-  # frigate-config.nix, for anything one camera does differently (objects, masks, zones,
-  # a profile override).
+  # which model. `ptz = true` (optional) connects Frigate to the camera over ONVIF (port
+  # 8000, same credentials), for its pan/tilt/zoom controls, in Frigate's UI and in Home
+  # Assistant's camera card; the camera must have ONVIF enabled. `settings` (optional) is
+  # merged over the camera's generated config in frigate-config.nix, for anything one
+  # camera does differently (objects, masks, zones, a profile override).
   cameras = {
     # Reolink E1-series E330, on Wi-Fi: RTSP only, its http-flv endpoint sends nothing.
     living_room = {
       name = "Living Room";
       host = "192.168.1.21";
+      ptz = true;
     };
   };
 

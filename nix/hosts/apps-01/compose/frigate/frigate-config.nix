@@ -46,37 +46,49 @@ let
     .${cam.stream or "rtsp"};
 
   # Every camera's config, before its own `settings` are merged over it.
-  cameraConfig = id: cam: {
-    friendly_name = cam.name;
-    ffmpeg.inputs = [
-      {
-        path = "rtsp://127.0.0.1:8554/${id}";
-        input_args = "preset-rtsp-restream";
-        roles = [ "record" ];
-      }
-      {
-        path = "rtsp://127.0.0.1:8554/${id}_sub";
-        input_args = "preset-rtsp-restream";
-        roles = [ "detect" ];
-      }
-    ];
-    # Frigate reads the detect resolution off the sub stream; 5 fps is its recommended
-    # rate, plenty to track a person or a cat.
-    detect = {
-      enabled = true;
-      fps = 5;
-    };
-    # Per camera, since Frigate defines profile overrides on each camera. At home:
-    # nothing recorded, and only the cat raises alerts (people are us). Detection keeps
-    # running, so Home Assistant still gets the events.
-    profiles = {
-      home = {
-        record.enabled = false;
-        review.alerts.labels = [ "cat" ];
+  cameraConfig =
+    id: cam:
+    # Basic PTZ only: no Reolink camera has the ONVIF support Frigate's autotracking
+    # needs (see "Does autotracking work with Reolink PTZ cameras?" in autotracking.md).
+    lib.optionalAttrs (cam.ptz or false) {
+      onvif = {
+        host = cam.host;
+        port = 8000;
+        user = "{${envVar id "USER"}}";
+        password = "{${envVar id "PASSWORD"}}";
       };
-      away.record.enabled = true;
+    }
+    // {
+      friendly_name = cam.name;
+      ffmpeg.inputs = [
+        {
+          path = "rtsp://127.0.0.1:8554/${id}";
+          input_args = "preset-rtsp-restream";
+          roles = [ "record" ];
+        }
+        {
+          path = "rtsp://127.0.0.1:8554/${id}_sub";
+          input_args = "preset-rtsp-restream";
+          roles = [ "detect" ];
+        }
+      ];
+      # Frigate reads the detect resolution off the sub stream; 5 fps is its recommended
+      # rate, plenty to track a person or a cat.
+      detect = {
+        enabled = true;
+        fps = 5;
+      };
+      # Per camera, since Frigate defines profile overrides on each camera. At home:
+      # nothing recorded, and only the cat raises alerts (people are us). Detection keeps
+      # running, so Home Assistant still gets the events.
+      profiles = {
+        home = {
+          record.enabled = false;
+          review.alerts.labels = [ "cat" ];
+        };
+        away.record.enabled = true;
+      };
     };
-  };
 in
 {
   # The schema version this file is written for. Frigate migrates (and rewrites) the
