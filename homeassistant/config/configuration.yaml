@@ -37,6 +37,6 @@ lovelace:
     dashboard-home:
       mode: yaml
       title: Home
-      icon: mdi:home-city-outline
+      icon: mdi:home-heart
       show_in_sidebar: true
       filename: dashboards/home.yaml

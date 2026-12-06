@@ -1,22 +1,40 @@
 # Frigate, on apps-01 (nix/hosts/apps-01/compose/frigate). It talks to Home Assistant
-# over the Mosquitto add-on: profiles are switched by publishing to frigate/profile/set.
+# over the Mosquitto add-on: profiles are switched by publishing to frigate/profile/set,
+# and Frigate announces review items (alerts, detections) on frigate/reviews.
 #
 # The `home` and `away` profiles are defined in Frigate's config
-# (compose/frigate/frigate-config.nix): at home nothing is recorded and only the cat
-# raises alerts.
+# (compose/frigate/frigate-config.nix): at home only the cat raises alerts, and only
+# alerts' footage is kept.
 
 # The active profile shows, and can be switched, through the Frigate integration's
 # select.virtual_frigate_profile (on the Home dashboard). The automation below goes
 # through MQTT instead, so it keeps working without the integration.
 
+# Whether presence drives the profile. Off, the profile is whatever was last picked by
+# hand, and stays so across restarts of either side. No `initial`, so it keeps its state
+# across restarts too, and starts off.
+input_boolean:
+  frigate_profile_follows_presence:
+    name: Frigate profile follows presence
+    icon: mdi:home-account
+
+# Both phones, through the Home Assistant app. The action names are the app's device
+# names, as Developer tools → Actions lists them (notify.mobile_app_…).
+notify:
+  - platform: group
+    name: frigate_phones
+    services:
+      - action: mobile_app_pixel_8_pro
+
 automation:
   - id: frigate_profile_follows_presence
     alias: "Frigate: profile follows presence"
     description: >-
-      Sets Frigate's profile to `home` while anyone is home, `away` otherwise. Also
-      re-sent when Home Assistant starts and when Frigate reconnects to MQTT, so the
-      two never disagree for long. A manual change (the dashboard's buttons) holds
-      until the next of these.
+      While input_boolean.frigate_profile_follows_presence is on, sets Frigate's
+      profile to `home` while anyone is home, `away` otherwise. Also re-sent when the
+      switch is turned on, when Home Assistant starts and when Frigate reconnects to
+      MQTT, so the two never disagree for long; a manual change holds until the next
+      of these.
     mode: restart
     triggers:
       # Away only after five minutes, so a phone's location flapping at the edge of
@@ -33,8 +51,58 @@ automation:
       - trigger: mqtt
         topic: frigate/available
         payload: online
+      - trigger: state
+        entity_id: input_boolean.frigate_profile_follows_presence
+        to: "on"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.frigate_profile_follows_presence
+        state: "on"
     actions:
       - action: mqtt.publish
         data:
           topic: frigate/profile/set
           payload: "{{ 'home' if states('zone.home') | int(0) > 0 else 'away' }}"
+
+  # One notification per alert, when it starts, with the first tracked object's
+  # snapshot. Frigate sends a review item again as it updates and when it ends; only
+  # `new` is used. The image comes from the Frigate integration's notification API on
+  # Home Assistant (/api/frigate/notifications/…), which the app fetches over its own
+  # connection, so Frigate itself needs no public route. Tapping opens the Home
+  # dashboard, whose camera card has the clips.
+  - id: frigate_alert_notification
+    alias: "Frigate: notify alerts"
+    description: >-
+      Notifies the phones of each new Frigate alert (review items of severity
+      `alert`: review.alerts.labels in Frigate's config, so the cat at home, the cat
+      and people away).
+    mode: queued
+    max: 10
+    triggers:
+      - trigger: mqtt
+        topic: frigate/reviews
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.payload_json.type == 'new'
+             and trigger.payload_json.after.severity == 'alert' }}
+    actions:
+      - variables:
+          review: "{{ trigger.payload_json.after }}"
+          camera: "{{ review.camera | replace('_', ' ') | title }}"
+          objects: "{{ review.data.objects | unique | sort | join(', ') }}"
+          detection: "{{ review.data.detections[0] if review.data.detections else '' }}"
+      - action: notify.frigate_phones
+        data:
+          title: "{{ camera }}"
+          message: "{{ objects | capitalize if objects else 'Activity' }} detected"
+          data:
+            # Replaces this alert's notification rather than stacking a second one.
+            tag: "frigate-{{ review.id }}"
+            group: frigate
+            image: >-
+              {{ '/api/frigate/notifications/' ~ detection ~ '/snapshot.jpg'
+                 if detection else '' }}
+            # Android (clickAction) and iOS (url).
+            clickAction: /dashboard-home/0
+            url: /dashboard-home/0

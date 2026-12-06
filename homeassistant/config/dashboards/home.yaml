@@ -89,13 +89,21 @@ views:
             entity: binary_sensor.living_room_living_room_person_occupancy
             name: Person
           # Frigate's active profile, which packages/frigate.yaml sets from presence: home
-          # (no recording, only the cat alerts) or away. Switchable by hand here.
+          # (only the cat alerts, and only alerts are kept) or away. Switchable by hand here.
           - type: tile
             entity: select.virtual_frigate_profile
             name: Frigate profile
             icon: mdi:shield-home
             features:
               - type: select-options
+            grid_options:
+              columns: full
+          # Off for now: the profile is set by hand above, while testing.
+          - type: tile
+            entity: input_boolean.frigate_profile_follows_presence
+            name: Profile follows presence
+            features:
+              - type: toggle
             grid_options:
               columns: full
           - type: thermostat
