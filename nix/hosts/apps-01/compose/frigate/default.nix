@@ -14,10 +14,13 @@ let
   # Assistant entity ids (camera.<id>, switch.<id>_recordings…) and the recordings'
   # paths, so pick it once. Lowercase letters, digits and underscores. `name` is what
   # the UIs show. `host` is the camera's LAN address, reached over the LAN as
-  # hypervisor-01's NFS mount is. `settings` (optional) is merged over the camera's
-  # generated config in frigate-config.nix, for anything one camera does differently
-  # (objects, masks, zones, a profile override).
+  # hypervisor-01's NFS mount is. `stream` (optional) is how its video is fetched,
+  # "rtsp" (the default) or "flv": see `sources` in frigate-config.nix for which suits
+  # which model. `settings` (optional) is merged over the camera's generated config in
+  # frigate-config.nix, for anything one camera does differently (objects, masks, zones,
+  # a profile override).
   cameras = {
+    # Reolink E1-series E330, on Wi-Fi: RTSP only, its http-flv endpoint sends nothing.
     living_room = {
       name = "Living Room";
       host = "192.168.1.21";
@@ -28,8 +31,13 @@ let
   envVar = id: key: "FRIGATE_CAMERA_${lib.toUpper id}_${key}";
   secret = id: key: "compose-stacks/frigate/cameras/${id}/${key}";
 
-  frigateConfig = pkgs.writeText "frigate-config.yml" (
-    builtins.toJSON (import ./frigate-config.nix { inherit lib cameras envVar; })
+  # Block-style YAML, not JSON. Frigate loads config.yml with ruamel's round-trip
+  # loader, which keeps the style it read, and writes go2rtc's config from it in that
+  # same style. JSON reads as flow style, which made it
+  # `streams: {cam: [ffmpeg:http://…]}`, with the URLs left unquoted. go2rtc's parser
+  # rejects that (`did not find expected ',' or ']'`), so it started with no streams.
+  frigateConfig = (pkgs.formats.yaml { }).generate "frigate-config.yml" (
+    import ./frigate-config.nix { inherit lib cameras envVar; }
   );
 
   # The container's environment, each value single-quoted: Compose reads those
@@ -39,10 +47,21 @@ let
   secretLine = var: name: "${var}='${config.sops.placeholder.${name}}'";
 in
 {
-  assertions = lib.mapAttrsToList (id: _: {
-    assertion = builtins.match "[a-z0-9_]+" id != null;
-    message = "frigate: camera id `${id}` must be lowercase letters, digits and underscores.";
-  }) cameras;
+  assertions = lib.concatLists (
+    lib.mapAttrsToList (id: cam: [
+      {
+        assertion = builtins.match "[a-z0-9_]+" id != null;
+        message = "frigate: camera id `${id}` must be lowercase letters, digits and underscores.";
+      }
+      {
+        assertion = builtins.elem (cam.stream or "rtsp") [
+          "rtsp"
+          "flv"
+        ];
+        message = "frigate: camera `${id}`: stream must be \"rtsp\" or \"flv\".";
+      }
+    ]) cameras
+  );
 
   systemd.tmpfiles.rules = [
     "d /var/lib/app-data/frigate 0755 root root -"

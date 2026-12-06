@@ -20,6 +20,7 @@ pkgs.mkShell {
     openstackclient
     mcp-grafana # .mcp.json
     gh # GitHub issues and PRs
+    curl # scripts/hass-sync.sh (Home Assistant API)
   ];
 
   # Add environment variables

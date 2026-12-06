@@ -3,23 +3,47 @@
   cameras,
   envVar,
 }:
-# Frigate's config.yml, as an attribute set rendered to JSON by default.nix (JSON is
-# YAML). Written against Frigate 0.18's schema; the docs at the matching tag are the
+# Frigate's config.yml, as an attribute set rendered to block-style YAML by default.nix
+# (not JSON: see the comment there). Written against Frigate 0.18's schema; the docs at the matching tag are the
 # reference: https://github.com/blakeblackshear/frigate/tree/v0.18.3/docs/docs/configuration
 #
 # No secret appears here: Frigate substitutes `{FRIGATE_*}` placeholders from its
 # environment at startup (the env file built in default.nix), in the places its docs
 # allow it, go2rtc stream sources and the MQTT credentials included.
 let
-  # Reolink's http-flv streams, which Frigate's docs recommend over RTSP for Reolink
-  # cameras of 5 MP or less (Reolink's RTSP server drops out). `main` is the full
-  # resolution stream, for recording; `ext` the low-resolution one, for detection.
-  # Cameras above 5 MP may need RTSP instead: see "Reolink Cameras" in
-  # camera_specific.md.
-  flv =
-    id: cam: stream:
-    "ffmpeg:http://${cam.host}/flv?port=1935&app=bcs&stream=channel0_${stream}.bcs"
-    + "&user={${envVar id "USER"}}&password={${envVar id "PASSWORD"}}";
+  # A Reolink camera's two streams, as go2rtc sources: `main` at full resolution, for
+  # recording, and `sub` at low resolution, for detection. Two ways to fetch them, chosen
+  # per camera (`stream` in default.nix):
+  #
+  # - rtsp: what every Reolink model serves, and the default. go2rtc reads it directly.
+  # - flv: http-flv, which Frigate's docs recommend for wired Reolink cameras of 5 MP or
+  #   less, whose RTSP server can drop out (see "Reolink Cameras" in
+  #   camera_specific.md). Not every model serves it: the E1-series E330 (living_room)
+  #   accepts the connection and then sends nothing, which go2rtc reports as
+  #   `exec: timeout`.
+  #
+  # The audio is copied, and also offered as Opus for WebRTC live view.
+  credentials = id: "{${envVar id "USER"}}:{${envVar id "PASSWORD"}}";
+  sources =
+    id: cam:
+    {
+      rtsp = {
+        main = "rtsp://${credentials id}@${cam.host}:554/Preview_01_main";
+        sub = "rtsp://${credentials id}@${cam.host}:554/Preview_01_sub";
+      };
+      flv =
+        let
+          flv =
+            stream:
+            "ffmpeg:http://${cam.host}/flv?port=1935&app=bcs&stream=channel0_${stream}.bcs"
+            + "&user={${envVar id "USER"}}&password={${envVar id "PASSWORD"}}";
+        in
+        {
+          main = "${flv "main"}#video=copy#audio=copy#audio=opus";
+          sub = flv "ext";
+        };
+    }
+    .${cam.stream or "rtsp"};
 
   # Every camera's config, before its own `settings` are merged over it.
   cameraConfig = id: cam: {
@@ -139,8 +163,13 @@ in
   };
 
   go2rtc.streams = lib.concatMapAttrs (id: cam: {
-    ${id} = [ "${flv id cam "main"}#video=copy#audio=copy#audio=opus" ];
-    "${id}_sub" = [ (flv id cam "ext") ];
+    ${id} = [
+      (sources id cam).main
+    ]
+    # RTSP sources are read directly, so Opus for WebRTC comes from a second,
+    # transcoding source on the same stream (flv's ffmpeg source does both at once).
+    ++ lib.optional ((cam.stream or "rtsp") == "rtsp") "ffmpeg:${id}#audio=opus";
+    "${id}_sub" = [ (sources id cam).sub ];
   }) cameras;
 
   cameras = lib.mapAttrs (
