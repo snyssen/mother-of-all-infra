@@ -1,0 +1,41 @@
+# Loads default set of integrations. Do not remove.
+default_config:
+
+# Load frontend themes from the themes folder
+frontend:
+  themes: !include_dir_merge_named themes
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+prometheus:
+  namespace: hass
+
+auth_oidc:
+  client_id: !secret auth_oidc_client_id
+  client_secret: !secret auth_oidc_client_secret
+  discovery_url: "https://auth.snyssen.be/.well-known/openid-configuration"
+
+notify:
+  - name: ntfy_notification
+    platform: ntfy
+    authentication: "user-pass"
+    username: "hass"
+    password: !secret ntfy_pass
+    topic: !secret ntfy_topic
+    url: "https://ntfy.snyssen.be"
+    verify_ssl: True
+    allow_topic_override: True
+    #attachment_maxsize: 300K
+
+homeassistant:
+  packages: !include_dir_named packages
+lovelace:
+  dashboards:
+    dashboard-cameras:
+      mode: yaml
+      title: Cameras
+      icon: mdi:cctv
+      show_in_sidebar: true
+      filename: dashboards/cameras.yaml

@@ -1,0 +1,55 @@
+# The Cameras dashboard, registered in configuration.yaml under lovelace: dashboards:.
+# YAML mode: it is read-only in the UI, and edited here. To draft a card, build it on a
+# scratch dashboard in the UI, then copy its YAML (⋮ → Edit → Show code editor) here.
+#
+# The Frigate integration names a camera's entities <device>_<camera>_…, and both are
+# "Living Room" here: hence living_room_living_room_*. The bare living_room_* entities
+# are the Reolink integration's (camera settings, PTZ, siren), not Frigate's. One section
+# per camera, named after its Frigate id (nix/hosts/apps-01/compose/frigate/default.nix).
+title: Cameras
+views:
+  - title: Cameras
+    path: cameras
+    icon: mdi:cctv
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Profile
+          # The Frigate integration's own profile entity: shows the active one, and
+          # switches it. packages/frigate.yaml sets it from presence.
+          - type: tile
+            entity: select.virtual_frigate_profile
+            name: Frigate profile
+            icon: mdi:shield-home
+            features:
+              - type: select-options
+            grid_options:
+              columns: full
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Living Room
+          # A still, refreshed every few seconds, that opens the camera's dialog. Live
+          # video through this entity would need Frigate's RTSP restream (8554), which
+          # apps-01 doesn't expose; the Reolink integration's camera.living_room_fluent
+          # has it.
+          - type: picture-entity
+            entity: camera.living_room_living_room
+            show_state: false
+            grid_options:
+              columns: full
+          - type: tile
+            entity: binary_sensor.living_room_living_room_cat_occupancy
+            name: Cat
+          - type: tile
+            entity: binary_sensor.living_room_living_room_person_occupancy
+            name: Person
+          - type: tile
+            entity: switch.living_room_living_room_recordings
+            name: Recording
+          - type: tile
+            entity: switch.living_room_living_room_detect
+            name: Detection

@@ -51,6 +51,7 @@ nav:
           - Post-deployment: operations/new-machine/post-deployment.md
       - Full disk encryption: operations/disk-encryption.md
       - Backups: operations/backups.md
+      - Home Assistant config: operations/home-assistant.md
   - Services:
       - services/index.md
       - Monitoring: services/monitoring.md

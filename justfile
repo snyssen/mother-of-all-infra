@@ -2,6 +2,7 @@ import "ansible/ansible.just"
 import "nix/nix.just"
 import "terraform/terraform.just"
 import "hypervisor/hypervisor.just"
+import "homeassistant/homeassistant.just"
 
 alias ssh := ssh-connect
 

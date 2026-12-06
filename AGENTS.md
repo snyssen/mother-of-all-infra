@@ -20,6 +20,7 @@ Terraform. Single maintainer.
   - `hosts/prod.yml` — the only inventory (`hypervisor`, `technitium`, `backup`), with `group_vars`/`host_vars`; secrets in `host_vars/<host>/secrets.sops.yaml`.
 - `terraform/` — provider IaC: `gandi/`, `ovh/` (each with `bootstrap/` + `infra/`).
 - `hypervisor/` — libvirt VMs driven via `virsh` over SSH to a hypervisor host, `hypervisor-01` (the reinstalled former prod box).
+- `homeassistant/` — the part of Home Assistant's config kept as code (`config/`: `configuration.yaml`, `packages/`, `dashboards/`; plus `secrets.sops.yaml`, rendered to haos's `secrets.yaml`), pushed to the `haos` VM with `just hass-deploy`, which replaces those paths whole and reverts if Home Assistant's config check fails. Everything the UI writes stays on haos. See `docs/operations/home-assistant.md`.
 - `scripts/` — helper scripts invoked by `just` recipes and devshell hooks.
 - `docs/` — mkdocs site, organised as `architecture/`, `operations/`, `services/`, `modules/`, `plans/` (not yet carried out; once done, a plan is deleted or moved to `archive/`) and `archive/` (obsolete, kept for history), with an explicit `nav:` in `mkdocs.yaml`; preview with `just run-docs`.
 

@@ -1,0 +1,40 @@
+# Frigate, on apps-01 (nix/hosts/apps-01/compose/frigate). It talks to Home Assistant
+# over the Mosquitto add-on: profiles are switched by publishing to frigate/profile/set.
+#
+# The `home` and `away` profiles are defined in Frigate's config
+# (compose/frigate/frigate-config.nix): at home nothing is recorded and only the cat
+# raises alerts.
+
+# The active profile shows, and can be switched, through the Frigate integration's
+# select.virtual_frigate_profile (on the Cameras dashboard). The automation below goes
+# through MQTT instead, so it keeps working without the integration.
+
+automation:
+  - id: frigate_profile_follows_presence
+    alias: "Frigate: profile follows presence"
+    description: >-
+      Sets Frigate's profile to `home` while anyone is home, `away` otherwise. Also
+      re-sent when Home Assistant starts and when Frigate reconnects to MQTT, so the
+      two never disagree for long. A manual change (the dashboard's buttons) holds
+      until the next of these.
+    mode: restart
+    triggers:
+      # Away only after five minutes, so a phone's location flapping at the edge of
+      # the zone doesn't start and stop recording.
+      - trigger: state
+        entity_id: zone.home
+        to: "0"
+        for: "00:05:00"
+      - trigger: state
+        entity_id: zone.home
+        from: "0"
+      - trigger: homeassistant
+        event: start
+      - trigger: mqtt
+        topic: frigate/available
+        payload: online
+    actions:
+      - action: mqtt.publish
+        data:
+          topic: frigate/profile/set
+          payload: "{{ 'home' if states('zone.home') | int(0) > 0 else 'away' }}"
