@@ -158,8 +158,20 @@ in
           ${lib.optionalString cfg.containerlogs.enable alloy_containerlogRules}
         }
 
+        // Blanks the password in any URL with credentials (`scheme://user:password@`)
+        // before it is shipped: go2rtc, in Frigate, logs its cameras' stream URLs whole
+        // when a connection fails. Only what goes to Loki; the host's journal keeps the
+        // line as written.
+        loki.process "redact" {
+          forward_to = [loki.write.default.receiver]
+          stage.replace {
+            expression = "[a-zA-Z][a-zA-Z0-9+.-]*://[^:/@\\s]*:([^@/\\s]+)@"
+            replace    = "REDACTED"
+          }
+        }
+
         loki.source.journal "journald"  {
-          forward_to    = [loki.write.default.receiver]
+          forward_to    = [loki.process.redact.receiver]
           relabel_rules = loki.relabel.journald.rules
           labels        = {
             component = "journald",
