@@ -28,6 +28,18 @@ in
       sessionVariables = {
         STEAM_EXTRA_COMPAT_TOOLS_PATHS = "/home/${user}/.steam/root/compatibilitytools.d";
       };
+      # System-wide XDG autostart entry, run by the desktop session (e.g. cosmic-session) at login.
+      # Untick Steam's own "Run Steam when my computer starts", or it launches a second time.
+      etc."xdg/autostart/steam-bigpicture.desktop" = lib.mkIf cfg.autostartBigPicture {
+        text = ''
+          [Desktop Entry]
+          Type=Application
+          Name=Steam (Big Picture)
+          Exec=${lib.getExe config.programs.steam.package} -bigpicture
+          Icon=steam
+          X-GNOME-Autostart-enabled=true
+        '';
+      };
     };
   };
 }

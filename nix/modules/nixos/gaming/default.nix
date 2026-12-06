@@ -24,6 +24,7 @@ in
       enable = lib.mkEnableOption "Steam client" // {
         default = true;
       };
+      autostartBigPicture = lib.mkEnableOption "starting Steam in Big Picture mode at graphical login";
     };
     heroic = {
       enable = lib.mkEnableOption "Heroic Games Launcher" // {

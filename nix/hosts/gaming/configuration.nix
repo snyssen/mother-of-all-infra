@@ -146,6 +146,7 @@ in
     ckan
     lutris
   ];
+  gaming.steam.autostartBigPicture = true;
 
   services.argunix-builder = {
     enable = true;
