@@ -39,3 +39,11 @@ lovelace:
       icon: mdi:cctv
       show_in_sidebar: true
       filename: dashboards/cameras.yaml
+    # The repo's copy of the home dashboard, side by side with the UI-managed one until
+    # it replaces it.
+    dashboard-home-iac:
+      mode: yaml
+      title: Home (IaC)
+      icon: mdi:home-city-outline
+      show_in_sidebar: true
+      filename: dashboards/home_iac.yaml

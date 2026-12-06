@@ -1,0 +1,263 @@
+views:
+  - type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Exterior
+            heading_style: title
+            icon: mdi:nature-people
+            badges:
+              - type: entity
+                show_state: true
+                show_icon: true
+                entity: sensor.exterior_thermometer_temperature
+          - type: tile
+            entity: sensor.exterior_thermometer_temperature
+            features:
+              - type: trend-graph
+          - type: tile
+            entity: sensor.exterior_thermometer_humidity
+            features:
+              - type: trend-graph
+          - type: weather-forecast
+            entity: weather.forecast_home
+            forecast_type: hourly
+      - type: grid
+        cards:
+          - type: heading
+            heading: Living Room
+            heading_style: title
+            icon: mdi:sofa
+            badges:
+              - type: entity
+                show_state: true
+                show_icon: true
+                entity: sensor.shellyhtg3_e4b323308bf4_temperature
+            tap_action:
+              action: perform-action
+              perform_action: switch.toggle
+              target:
+                entity_id: switch.living_room_privacy_mode
+              data: {}
+          - type: tile
+            entity: sensor.shellyhtg3_e4b323308bf4_temperature
+            features:
+              - type: trend-graph
+          - type: tile
+            entity: sensor.shellyhtg3_e4b323308bf4_humidity
+            features:
+              - type: trend-graph
+          # Frigate's camera: live view from Frigate's go2rtc, over MSE through the
+          # Frigate integration's proxy (WebRTC would need port 8555, which apps-01
+          # doesn't expose), plus Frigate's clips and timeline.
+          - type: custom:advanced-camera-card
+            cameras:
+              - camera_entity: camera.living_room_living_room
+                live_provider: go2rtc
+                go2rtc:
+                  modes:
+                    - mse
+                    - mjpeg
+                triggers:
+                  occupancy: false
+                  motion: false
+            view:
+              default: live
+              dim: false
+            status_bar:
+              style: outside
+              items:
+                technology:
+                  enabled: true
+                engine:
+                  enabled: true
+          # Frigate's detections rather than the camera's own AI: "cat", not just "animal".
+          - type: tile
+            entity: binary_sensor.living_room_living_room_cat_occupancy
+            name: Cat
+          - type: tile
+            entity: binary_sensor.living_room_living_room_person_occupancy
+            name: Person
+          - type: thermostat
+            entity: climate.melcloudhome_f6c8_174c
+            show_current_as_primary: false
+          - type: statistics-graph
+            entities:
+              - sensor.melcloudhome_f6c8_174c_energy
+            days_to_show: 7
+            period: day
+            chart_type: bar
+            stat_types:
+              - change
+      - type: grid
+        cards:
+          - type: heading
+            heading: Office
+            heading_style: title
+            icon: mdi:desk
+            badges:
+              # The office thermometer's entity id says "bathroom" (and the other way
+              # round): the ids don't match the devices' names.
+              - type: entity
+                show_state: true
+                show_icon: true
+                entity: sensor.bathroom_thermometer_temperature
+            tap_action:
+              action: perform-action
+              perform_action: switch.toggle
+              target:
+                entity_id: switch.office_camera_privacy_mode
+              data: {}
+          - type: tile
+            entity: sensor.bathroom_thermometer_temperature
+            features:
+              - type: trend-graph
+          - type: tile
+            entity: sensor.bathroom_thermometer_humidity
+            features:
+              - type: trend-graph
+          - type: tile
+            entity: switch.shellyplugsg3_8cbfea9fdec4
+            features:
+              - type: toggle
+            grid_options:
+              columns: 12
+              rows: 2
+          - type: statistics-graph
+            entities:
+              - sensor.shellyplugsg3_8cbfea9fdec4_energy
+            days_to_show: 7
+            period: day
+            chart_type: bar
+            stat_types:
+              - change
+      - type: grid
+        cards:
+          - type: heading
+            heading: Patio
+            heading_style: title
+            icon: mdi:home-roof
+            badges:
+              # The patio thermometer is the *_2 "bedroom" entity.
+              - type: entity
+                show_state: true
+                show_icon: true
+                entity: sensor.bedroom_thermometer_temperature_2
+          - type: tile
+            entity: sensor.bedroom_thermometer_temperature_2
+            features:
+              - type: trend-graph
+          - type: tile
+            entity: sensor.bedroom_thermometer_humidity_2
+            features:
+              - type: trend-graph
+      - type: grid
+        cards:
+          - type: heading
+            heading: Bedroom
+            heading_style: title
+            icon: mdi:bed
+            badges:
+              - type: entity
+                show_state: true
+                show_icon: true
+                entity: sensor.bedroom_thermometer_temperature
+          - type: tile
+            entity: sensor.bedroom_thermometer_temperature
+            features:
+              - type: trend-graph
+          - type: tile
+            entity: sensor.bedroom_thermometer_humidity
+            features:
+              - type: trend-graph
+      - type: grid
+        cards:
+          - type: heading
+            heading_style: title
+            heading: Bathroom
+            icon: mdi:shower
+            badges:
+              - type: entity
+                show_state: true
+                show_icon: true
+                entity: sensor.office_thermometer_temperature
+          - type: tile
+            entity: sensor.office_thermometer_temperature
+            features:
+              - type: trend-graph
+          - type: tile
+            entity: sensor.office_thermometer_humidity
+            features:
+              - type: trend-graph
+    max_columns: 4
+    title: Overview
+    show_icon_and_title: true
+    subview: false
+    cards: []
+    icon: mdi:home-city-outline
+    badges: []
+  - type: panel
+    title: Saori
+    path: saori
+    icon: mdi:robot-vacuum
+    cards:
+      - type: iframe
+        url: https://saori.hass.snyssen.be/
+        aspect_ratio: 100%
+        grid_options:
+          columns: full
+          rows: 8
+        hide_background: false
+    show_icon_and_title: true
+  - type: panel
+    path: camera
+    title: Camera
+    icon: mdi:cctv
+    cards:
+      # Frigate's camera, which carries both streams itself: the PTZ shortcuts go
+      # through Frigate's ONVIF connection to the camera (`ptz = true` in
+      # nix/hosts/apps-01/compose/frigate/default.nix).
+      - type: custom:advanced-camera-card
+        cameras:
+          - camera_entity: camera.living_room_living_room
+            live_provider: go2rtc
+            go2rtc:
+              modes:
+                - mse
+                - mjpeg
+        status_bar:
+          style: outside
+        view:
+          default_cycle_camera: false
+          keyboard_shortcuts:
+            ptz_left:
+              key: ArrowLeft
+            ptz_right:
+              key: ArrowRight
+            ptz_up:
+              key: ArrowUp
+            ptz_down:
+              key: ArrowDown
+            ptz_zoom_in:
+              key: +
+            ptz_zoom_out:
+              key: "-"
+            ptz_home:
+              key: h
+        live:
+          display:
+            mode: single
+        profiles: []
+    show_icon_and_title: true
+  - type: sections
+    max_columns: 4
+    title: Maintenance
+    path: maintenance
+    icon: mdi:wrench-clock
+    sections:
+      - type: grid
+        cards:
+          - type: custom:battery-state-card
+    show_icon_and_title: true
+    cards: []

@@ -32,13 +32,24 @@ views:
         cards:
           - type: heading
             heading: Living Room
-          # A still, refreshed every few seconds, that opens the camera's dialog. Live
-          # video through this entity would need Frigate's RTSP restream (8554), which
-          # apps-01 doesn't expose; the Reolink integration's camera.living_room_fluent
-          # has it.
-          - type: picture-entity
-            entity: camera.living_room_living_room
-            show_state: false
+          # Live video, plus Frigate's clips, snapshots and timeline: the Advanced Camera
+          # Card, installed through HACS (Frontend). It streams from Frigate's go2rtc
+          # through the Frigate integration's proxy, so over Home Assistant's own
+          # connection, from anywhere the app works. Home Assistant's built-in camera
+          # views (picture-entity, the entity's dialog) would instead need Frigate's RTSP
+          # restream (8554), which apps-01 doesn't expose.
+          #
+          # MSE only: WebRTC would need Frigate's 8555 reachable from the browser, which
+          # it isn't, so trying it first would only delay the stream. MJPEG is the
+          # fallback for browsers without MSE (iPhones before iOS 17.1).
+          - type: custom:advanced-camera-card
+            cameras:
+              - camera_entity: camera.living_room_living_room
+                live_provider: go2rtc
+                go2rtc:
+                  modes:
+                    - mse
+                    - mjpeg
             grid_options:
               columns: full
           - type: tile
