@@ -196,6 +196,10 @@
         url = "https://hass.snyssen.be";
       }
       {
+        name = "Frigate";
+        url = "https://frigate.snyssen.be";
+      }
+      {
         children = [
           {
             name = "technitium-primary";
