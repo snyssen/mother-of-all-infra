@@ -1,0 +1,48 @@
+services:
+  frigate:
+    image: ghcr.io/blakeblackshear/frigate:0.18.3@sha256:d1a3e0008557bb3f3314d442ecd4ba68e9b16ab7872d64612649f7a6e5156635
+    restart: unless-stopped
+    # Lets ffmpeg finish the segment it is writing when the stack stops.
+    stop_grace_period: 30s
+    # Decoded frames for detection. One camera, detecting on its sub stream, needs far
+    # less; the margin covers Frigate's logs and nginx cache, also kept here, and a
+    # second camera. See "Calculating required shm-size" in Frigate's installation docs.
+    shm_size: 256mb
+    networks:
+      - web
+      # Prometheus scrapes /api/metrics and Gatus checks /api/version on port 5000.
+      - monitoring
+    environment:
+      - TZ=Europe/Brussels
+      # The i5-13400's iGPU (gen 12) takes the iHD driver, Frigate's default; set here
+      # so a failed probe can't fall back to the legacy i965 one.
+      - LIBVA_DRIVER_NAME=iHD
+    # The MQTT and per-camera credentials, substituted into config.yml's `{FRIGATE_*}`
+    # placeholders (see frigate-config.nix). A whole file rather than a list here, so a
+    # new camera's variables need no change to this file; its path comes from the
+    # stack's environment file (default.nix).
+    env_file:
+      - ${FRIGATE_SECRETS_ENV_FILE}
+    # The iGPU passed through to this VM, shared with Jellyfin: VAAPI decoding and
+    # OpenVINO detection. Frigate runs as root in its container, so it needs no
+    # render group.
+    devices:
+      - /dev/dri:/dev/dri
+    volumes:
+      # config.yml (installed by frigate-config in default.nix) and Frigate's SQLite
+      # database, on local SSD: SQLite must not sit on NFS.
+      - /var/lib/app-data/frigate/config:/config
+      # Recordings, snapshots and exports, on hypervisor-01's bulk pool.
+      - /mnt/bulk/frigate:/media/frigate
+      # Recording segments are written here first, then moved to /media/frigate, so
+      # the NFS mount only sees whole segments.
+      - type: tmpfs
+        target: /tmp/cache
+        tmpfs:
+          size: 1000000000
+
+networks:
+  web:
+    external: true
+  monitoring:
+    external: true

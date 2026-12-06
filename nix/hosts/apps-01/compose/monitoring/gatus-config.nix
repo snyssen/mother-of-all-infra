@@ -148,6 +148,8 @@ let
       group = "routes";
       conditions = [ "[STATUS] == 401" ];
     }
+    # On the internal port, which has no login; 8971 is behind Frigate's own.
+    (http "frigate" "http://frigate:5000/api/version")
     # Prod's json-query monitor on meta.up; /status answers without a login.
     (
       http "unifi" "https://unifi.${domain}/status"

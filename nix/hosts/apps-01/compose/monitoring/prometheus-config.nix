@@ -33,6 +33,12 @@ in
     - job_name: "ntfy"
       static_configs:
         - targets: ["ntfy:9090"]
+    # Detector inference times, camera and process fps, and the free space of the
+    # recordings' filesystem. On the internal port, which has no login.
+    - job_name: "frigate"
+      metrics_path: /api/metrics
+      static_configs:
+        - targets: ["frigate:5000"]
     # Alertmanager's own metrics, for AlertmanagerNotificationsFailing (a receiver
     # rejecting every notification is otherwise only visible in its logs).
     - job_name: "alertmanager"
