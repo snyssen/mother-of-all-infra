@@ -1,3 +1,12 @@
+# The Home dashboard, everyone's default (Settings → Dashboards → ⋮ → Set as default),
+# registered in configuration.yaml under lovelace: dashboards:. YAML mode: it is
+# read-only in the UI, and edited here. To draft a card, build it on a scratch dashboard
+# in the UI, then copy its YAML (⋮ → Edit → Show code editor) here.
+#
+# The Frigate integration names a camera's entities <device>_<camera>_…, and both are
+# "Living Room" here: hence living_room_living_room_*. The bare living_room_* entities
+# are the Reolink integration's (camera settings, PTZ, siren, privacy mode), not
+# Frigate's. Frigate's camera ids are in nix/hosts/apps-01/compose/frigate/default.nix.
 views:
   - type: sections
     sections:
@@ -79,6 +88,16 @@ views:
           - type: tile
             entity: binary_sensor.living_room_living_room_person_occupancy
             name: Person
+          # Frigate's active profile, which packages/frigate.yaml sets from presence: home
+          # (no recording, only the cat alerts) or away. Switchable by hand here.
+          - type: tile
+            entity: select.virtual_frigate_profile
+            name: Frigate profile
+            icon: mdi:shield-home
+            features:
+              - type: select-options
+            grid_options:
+              columns: full
           - type: thermostat
             entity: climate.melcloudhome_f6c8_174c
             show_current_as_primary: false

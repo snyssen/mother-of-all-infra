@@ -33,17 +33,10 @@ homeassistant:
   packages: !include_dir_named packages
 lovelace:
   dashboards:
-    dashboard-cameras:
+    # Set as everyone's default in Settings → Dashboards (⋮ → Set as default).
+    dashboard-home:
       mode: yaml
-      title: Cameras
-      icon: mdi:cctv
-      show_in_sidebar: true
-      filename: dashboards/cameras.yaml
-    # The repo's copy of the home dashboard, side by side with the UI-managed one until
-    # it replaces it.
-    dashboard-home-iac:
-      mode: yaml
-      title: Home (IaC)
+      title: Home
       icon: mdi:home-city-outline
       show_in_sidebar: true
-      filename: dashboards/home_iac.yaml
+      filename: dashboards/home.yaml

@@ -105,12 +105,12 @@ YAML setup, say) takes effect with `just hass-deploy restart`.
 
     lovelace:
       dashboards:
-        dashboard-cameras:
+        dashboard-home:
           mode: yaml
-          title: Cameras
-          icon: mdi:cctv
+          title: Home
+          icon: mdi:home-city-outline
           show_in_sidebar: true
-          filename: dashboards/cameras.yaml
+          filename: dashboards/home.yaml
     ```
 
 5. **First deploy**, with a restart, since it adds packages and a dashboard:
@@ -125,5 +125,10 @@ A dashboard registered with `mode: yaml` is read from its file and is read-only 
 To write a card, build it on a scratch dashboard in the UI, open ⋮ → Edit → Show code
 editor, and copy the YAML into the dashboard's file. Dashboards made in the UI stay in
 `.storage/` and are left alone.
+
+The Home dashboard (`dashboards/home.yaml`) is everyone's default: set once in Settings →
+Dashboards, ⋮ on Home → Set as default, which Home Assistant keeps in `.storage/`. The
+built-in Overview can't be deleted; it is hidden from each user's sidebar in their
+profile instead.
 
 Custom cards installed through HACS register their own resources, from the UI, as before.

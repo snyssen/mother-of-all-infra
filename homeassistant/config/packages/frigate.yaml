@@ -6,7 +6,7 @@
 # raises alerts.
 
 # The active profile shows, and can be switched, through the Frigate integration's
-# select.virtual_frigate_profile (on the Cameras dashboard). The automation below goes
+# select.virtual_frigate_profile (on the Home dashboard). The automation below goes
 # through MQTT instead, so it keeps working without the integration.
 
 automation:
