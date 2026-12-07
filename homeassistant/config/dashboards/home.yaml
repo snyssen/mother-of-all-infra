@@ -242,40 +242,19 @@ views:
     title: Camera
     icon: mdi:cctv
     cards:
-      # Frigate's camera, which carries both streams itself: the PTZ shortcuts go
-      # through Frigate's ONVIF connection to the camera (`ptz = true` in
-      # nix/hosts/apps-01/compose/frigate/default.nix).
-      - type: custom:advanced-camera-card
-        cameras:
-          - camera_entity: camera.living_room_living_room
-            live_provider: go2rtc
-            go2rtc:
-              modes:
-                - mse
-                - mjpeg
-        status_bar:
-          style: outside
-        view:
-          default_cycle_camera: false
-          keyboard_shortcuts:
-            ptz_left:
-              key: ArrowLeft
-            ptz_right:
-              key: ArrowRight
-            ptz_up:
-              key: ArrowUp
-            ptz_down:
-              key: ArrowDown
-            ptz_zoom_in:
-              key: +
-            ptz_zoom_out:
-              key: "-"
-            ptz_home:
-              key: h
-        live:
-          display:
-            mode: single
-        profiles: []
+      # Frigate's own UI: live view, review, PTZ (its ONVIF connection, `ptz = true` in
+      # nix/hosts/apps-01/compose/frigate/default.nix). The browser loads it straight
+      # from frigate.snyssen.be, which Traefik serves to the LAN and the tailnet only
+      # (lan-whitelist): Home Assistant itself is only used from those, so it always
+      # loads here. Frigate asks for its own login the first time; its cookie is then
+      # shared with frigate.snyssen.be in a tab, both being the same site.
+      - type: iframe
+        url: https://frigate.snyssen.be/
+        aspect_ratio: 100%
+        grid_options:
+          columns: full
+          rows: 8
+        hide_background: false
     show_icon_and_title: true
   - type: sections
     max_columns: 4
