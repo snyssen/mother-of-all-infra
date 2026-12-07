@@ -1,10 +1,11 @@
 # Home Assistant configuration
 
 Home Assistant runs as the `haos` VM (Home Assistant OS) on `hypervisor-01`. Part of its
-configuration is kept in this repo, under `homeassistant/`, and pushed to it with
-`just hass-deploy`:
+configuration is kept in this repo, under `homeassistant/home/`, and pushed to it with
+`just hass-deploy`. Other Home Assistant instances can be managed the same way, each in
+its own folder: see [Other instances](#other-instances).
 
-| In the repo                          | On haos              | What it holds                                                         |
+| In `homeassistant/home/`             | On haos              | What it holds                                                         |
 | ------------------------------------ | -------------------- | --------------------------------------------------------------------- |
 | `config/configuration.yaml`          | `configuration.yaml` | The main file: what it loads, and the YAML dashboards' registrations   |
 | `config/packages/`                   | `packages/`          | One file per concern (`frigate.yaml`, …), each mixing automations, scripts, MQTT entities, helpers… |
@@ -33,6 +34,9 @@ just hass-deploy          # push, check, reload the YAML configuration
 just hass-deploy restart  # push, check, restart Home Assistant
 ```
 
+Every recipe takes the instance as its optional last argument, `home` when left out:
+`just hass-diff home` is `just hass-diff`.
+
 `hass-deploy` shows the diff and asks before changing anything. Then it copies the files
 (keeping the previous ones in `.repo-backup/` on haos), and runs Home Assistant's config
 check. If the check fails, it puts the previous files back and stops, so a broken file
@@ -50,13 +54,13 @@ Home Assistant's REST API (`HASS_URL` in `.envrc`). Both defaults can be overrid
 
 ## Secrets
 
-`homeassistant/secrets.sops.yaml` holds every value `configuration.yaml` and the packages
+`homeassistant/home/secrets.sops.yaml` holds every value `configuration.yaml` and the packages
 read with `!secret`, encrypted for the breakglass key and the maintainer's own keys
 (`.sops.yaml`): haos never decrypts it, the machine running the deploy does. Edit it like
 any other SOPS file:
 
 ```sh
-just sops-update homeassistant/secrets.sops.yaml
+just sops-update homeassistant/home/secrets.sops.yaml
 ```
 
 A deploy writes it to haos as `secrets.yaml` (mode 600), whole, so a secret added on haos
@@ -89,14 +93,14 @@ YAML setup, say) takes effect with `just hass-deploy restart`.
     ```
 
     This copies haos's `configuration.yaml` (and its `packages/` and `dashboards/`, if it
-    has them) into `homeassistant/config/`, and encrypts its `secrets.yaml` into
-    `homeassistant/secrets.sops.yaml`. Each part is adopted once: a part the repo already
+    has them) into `homeassistant/home/config/`, and encrypts its `secrets.yaml` into
+    `homeassistant/home/secrets.sops.yaml`. Each part is adopted once: a part the repo already
     has is skipped, so running it again later only picks up what's missing. Read
     `configuration.yaml` before committing: any password or token written inline moves to
     the secrets file, referenced with `!secret`. Lines that `!include` UI-managed files
     (`automations.yaml` and the like) stay as they are.
 
-4. **Load packages and dashboards.** Add to `homeassistant/config/configuration.yaml`,
+4. **Load packages and dashboards.** Add to `homeassistant/home/config/configuration.yaml`,
    merging into the `homeassistant:` and `lovelace:` keys if it already has them:
 
     ```yaml
@@ -132,3 +136,26 @@ built-in Overview can't be deleted; it is hidden from each user's sidebar in the
 profile instead.
 
 Custom cards installed through HACS register their own resources, from the UI, as before.
+
+## Other instances
+
+Each folder under `homeassistant/` is one Home Assistant instance, with the same layout
+as `home/`: a `config/` folder and, optionally, a `secrets.sops.yaml` (encrypted for the
+same keys as home's, through `.sops.yaml`'s `homeassistant/[^/]+/` rule). Its name is the
+last argument of every recipe, and picks its settings, all named `HASS_<NAME>_…`
+(`HASS_PARENTS_…` for `parents`, say):
+
+| Variable                 | Where            | What                                                       |
+| ------------------------ | ---------------- | ---------------------------------------------------------- |
+| `HASS_<NAME>_URL`        | `.envrc`         | Its URL, for the REST API (a Tailscale name works)         |
+| `HASS_<NAME>_SSH`        | `.envrc`         | `root@<host>` of its Terminal & SSH add-on; required        |
+| `HASS_<NAME>_TOKEN`      | `.envrc.private` | Its long-lived access token: `just hass-setup <name>`      |
+| `HASS_<NAME>_CONFIG_DIR` | `.envrc.private` | Only if not `/homeassistant`                               |
+
+`home` keeps the original, unprefixed names (`HASS_URL`, `HASS_TOKEN`, `HASS_SSH`,
+`HASS_CONFIG_DIR`), and is the only instance with a default SSH target. Instance names
+are lowercase letters, digits and `_`, since they become part of variable names.
+
+To add one, follow [First-time setup](#first-time-setup) with the name as the last
+argument: set the two `.envrc` variables, then `just hass-setup <name>`,
+`just hass-pull <name>` (which creates the folder), and `just hass-deploy restart <name>`.

@@ -96,10 +96,10 @@ creation_rules:
           - *root_argunix
           - *snyssen_purplehaze
           - *snyssen_blackfog
-  # Home Assistant's secrets.yaml, written to haos by `just hass-deploy`
-  # (scripts/hass-sync.sh). Decrypted on the machine running the deploy, never on haos,
+  # Each Home Assistant instance's secrets.yaml, written to it by `just hass-deploy`
+  # (scripts/hass-sync.sh). Decrypted on the machine running the deploy, never on the instance,
   # so only people get a key here.
-  - path_regex: homeassistant/secrets\.sops\.yaml$
+  - path_regex: homeassistant/[^/]+/secrets\.sops\.yaml$
     key_groups:
       - pgp:
         age:

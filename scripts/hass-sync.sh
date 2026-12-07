@@ -1,39 +1,38 @@
 #!/usr/bin/env bash
 # hass-sync.sh
-# Keep part of Home Assistant's configuration in this repo, under homeassistant/, and push
-# it to the haos VM. Driven by the `hass-*` recipes (homeassistant/homeassistant.just);
-# see docs/operations/home-assistant.md.
+# Keep part of Home Assistant's configuration in this repo, under homeassistant/<instance>/,
+# and push it to that Home Assistant instance. Driven by the `hass-*` recipes
+# (homeassistant/homeassistant.just); see docs/operations/home-assistant.md.
 #
-# Usage: ./scripts/hass-sync.sh pull
-#        ./scripts/hass-sync.sh diff
-#        ./scripts/hass-sync.sh deploy [reload|restart]
+# Usage: ./scripts/hass-sync.sh <instance> setup
+#        ./scripts/hass-sync.sh <instance> pull
+#        ./scripts/hass-sync.sh <instance> diff
+#        ./scripts/hass-sync.sh <instance> deploy [reload|restart]
 #
-# The repo owns:
-# - the paths in OWNED below, from homeassistant/config/. A deploy replaces them on haos
-#   as a whole, so a file deleted here is deleted there too;
-# - secrets.yaml, once homeassistant/secrets.sops.yaml exists. A deploy decrypts it here
-#   and writes it there, whole.
+# An instance is a folder under homeassistant/ (`home` is the haos VM). For each, the
+# repo owns:
+# - the paths in OWNED below, from homeassistant/<instance>/config/. A deploy replaces
+#   them on the instance as a whole, so a file deleted here is deleted there too;
+# - secrets.yaml, once homeassistant/<instance>/secrets.sops.yaml exists. A deploy
+#   decrypts it here and writes it there, whole.
 # Everything else in Home Assistant's config directory is left alone, what the UI writes
 # in particular (.storage, automations.yaml, scripts.yaml, scenes.yaml).
 #
 # Secret values never touch this machine's disk, and are never printed: they go through
-# pipes only, from haos into sops on `pull`, from sops to haos on `deploy`. Diffs compare
+# pipes only, from the instance into sops on `pull`, from sops to it on `deploy`. Diffs compare
 # a hash of each value and show only key names.
 #
-# Files go over SSH to the Terminal & SSH add-on (HASS_SSH, root@192.168.1.12 by
-# default; HASS_CONFIG_DIR, /homeassistant by default). The config check and the reload
-# go through Home Assistant's REST API (HASS_URL from .envrc, HASS_TOKEN from
-# .envrc.private: `just hass-setup`).
+# Files go over SSH to the Terminal & SSH add-on (<prefix>SSH; <prefix>CONFIG_DIR,
+# /homeassistant by default). The config check and the reload go through Home
+# Assistant's REST API (<prefix>URL, from .envrc; <prefix>TOKEN, from .envrc.private:
+# `just hass-setup [instance]`). The prefix is HASS_ for `home`, so its variables keep
+# their original names (HASS_SSH defaults to root@192.168.1.12 there), and
+# HASS_<INSTANCE>_ for any other: HASS_PARENTS_URL for `parents`, say.
 set -euo pipefail
 
 OWNED=(configuration.yaml packages dashboards)
 
-SSH_TARGET=${HASS_SSH:-root@192.168.1.12}
-REMOTE_DIR=${HASS_CONFIG_DIR:-/homeassistant}
-
 cd "$(git rev-parse --show-toplevel)"
-LOCAL_DIR=homeassistant/config
-SECRETS_FILE=homeassistant/secrets.sops.yaml
 
 GREEN='\033[0;32m'
 RED='\033[0;31m'
@@ -47,11 +46,42 @@ die() {
 }
 
 usage() {
-  echo "Usage: $0 pull | diff | deploy [reload|restart]" >&2
+  echo "Usage: $0 <instance> setup | pull | diff | deploy [reload|restart]" >&2
   exit 2
 }
 
-# Runs a script on haos, under sh (the add-on's busybox), from Home Assistant's config
+INSTANCE=${1:-}
+cmd=${2:-}
+shift 2 || usage
+# Lowercase letters, digits and underscores only: the name becomes part of variable names.
+[[ "$INSTANCE" =~ ^[a-z][a-z0-9_]*$ ]] || die "Not an instance name: '$INSTANCE' (lowercase letters, digits and _ only)."
+
+LOCAL_DIR=homeassistant/$INSTANCE/config
+SECRETS_FILE=homeassistant/$INSTANCE/secrets.sops.yaml
+
+if [ "$INSTANCE" = home ]; then
+  PREFIX=HASS_
+else
+  PREFIX=HASS_${INSTANCE^^}_
+fi
+# The value of this instance's <prefix>$1, empty when unset.
+setting() {
+  local name=$PREFIX$1
+  printf '%s' "${!name:-}"
+}
+URL_VAR=${PREFIX}URL
+TOKEN_VAR=${PREFIX}TOKEN
+SSH_VAR=${PREFIX}SSH
+HASS_URL=$(setting URL)
+HASS_TOKEN=$(setting TOKEN)
+SSH_TARGET=$(setting SSH)
+if [ "$INSTANCE" = home ]; then
+  SSH_TARGET=${SSH_TARGET:-root@192.168.1.12}
+fi
+REMOTE_DIR=$(setting CONFIG_DIR)
+REMOTE_DIR=${REMOTE_DIR:-/homeassistant}
+
+# Runs a script on the instance, under sh (the add-on's busybox), from Home Assistant's config
 # directory. The script is one argument to `sh -c`, so it reaches the far side as
 # written, with the directory as $0.
 remote() {
@@ -60,7 +90,7 @@ remote() {
   ssh "$SSH_TARGET" "sh -c $(printf '%q' "$script") $(printf '%q' "$REMOTE_DIR")"
 }
 
-# The OWNED paths that exist on haos, as a tar stream, extracted into $1.
+# The OWNED paths that exist on the instance, as a tar stream, extracted into $1.
 fetch_live() {
   local dest=$1
   remote "set -e; cd \"\$0\"; set --; for p in ${OWNED[*]}; do [ -e \"\$p\" ] && set -- \"\$@\" \"\$p\"; done; [ \$# -eq 0 ] || tar -cf - \"\$@\"" |
@@ -78,7 +108,7 @@ local_owned() {
 
 secrets_managed() { [ -e "$SECRETS_FILE" ]; }
 
-# haos's secrets.yaml on stdout (nothing when it has none).
+# The instance's secrets.yaml on stdout (nothing when it has none).
 live_secrets() {
   remote "cd \"\$0\"; if [ -e secrets.yaml ]; then cat secrets.yaml; fi"
 }
@@ -96,8 +126,8 @@ fingerprints() {
 
 api() {
   local method=$1 path=$2
-  [ -n "${HASS_URL:-}" ] || die "HASS_URL is not set: enter the devshell (direnv) first."
-  [ -n "${HASS_TOKEN:-}" ] || die "HASS_TOKEN is not set: run \`just hass-setup\` first."
+  [ -n "$HASS_URL" ] || die "$URL_VAR is not set: enter the devshell (direnv) first, or add it to .envrc."
+  [ -n "$HASS_TOKEN" ] || die "$TOKEN_VAR is not set: run \`just hass-setup $INSTANCE\` first."
   curl -fsS -X "$method" -H "Authorization: Bearer $HASS_TOKEN" \
     -H "Content-Type: application/json" "$HASS_URL$path"
 }
@@ -135,33 +165,40 @@ show_secrets_diff() {
   return 1
 }
 
-# Puts back what the last deploy replaced, from the copy it kept on haos.
+# Puts back what the last deploy replaced, from the copy it kept on the instance.
 restore_live() {
   remote "set -e; cd \"\$0\"; for p in ${OWNED[*]}; do rm -rf \"\$p\"; done; cp -a .repo-backup/. ."
 }
 
+if [ "$cmd" = setup ]; then
+  [ $# -eq 0 ] || usage
+  exec scripts/set-private-var.sh "$TOKEN_VAR"
+fi
+
+case "$cmd" in pull | diff | deploy) ;; *) usage ;; esac
+[ "$cmd" = pull ] || [ -d "homeassistant/$INSTANCE" ] ||
+  die "No homeassistant/$INSTANCE: adopt the instance's configuration first with \`just hass-pull $INSTANCE\`."
+[ -n "$SSH_TARGET" ] || die "$SSH_VAR is not set: add it to .envrc (e.g. root@<host>), or .envrc.private."
+
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-cmd=${1:-}
-shift || true
-
 case "$cmd" in
 pull)
-  # One-time adoption: what haos has now becomes the repo's starting point. Each part is
+  # One-time adoption: what the instance has now becomes the repo's starting point. Each part is
   # adopted once, and skipped when the repo already owns it.
   [ $# -eq 0 ] || usage
   adopted=0
 
   if [ -e "$LOCAL_DIR/configuration.yaml" ]; then
-    echo "configuration: already in the repo, skipped (\`just hass-diff\` compares)."
+    echo "configuration: already in the repo, skipped (\`just hass-diff $INSTANCE\` compares)."
   else
     mkdir -p "$LOCAL_DIR"
     fetch_live "$TMP"
-    [ -e "$TMP/configuration.yaml" ] || die "No configuration.yaml in $REMOTE_DIR on haos. Wrong HASS_CONFIG_DIR?"
+    [ -e "$TMP/configuration.yaml" ] || die "No configuration.yaml in $REMOTE_DIR on $INSTANCE. Wrong ${PREFIX}CONFIG_DIR?"
     for p in "${OWNED[@]}"; do
       if [ -e "$TMP/$p" ]; then
-        # Repo files (the Frigate package, say) win over a same-named one from haos.
+        # Repo files (the Frigate package, say) win over a same-named one from the instance.
         cp -an "$TMP/$p" "$LOCAL_DIR/"
         echo -e "${GREEN}✓${NC} pulled ${BOLD}$p${NC}"
       fi
@@ -174,14 +211,14 @@ pull)
   if secrets_managed; then
     echo "secrets: $SECRETS_FILE already exists, skipped."
   elif ! remote "[ -e \"\$0/secrets.yaml\" ]"; then
-    echo "secrets: haos has no secrets.yaml. Create $SECRETS_FILE with \`just sops-update $SECRETS_FILE\` when you need one."
+    echo "secrets: $INSTANCE has no secrets.yaml. Create $SECRETS_FILE with \`just sops-update $SECRETS_FILE\` when you need one."
   else
-    # Straight from haos into sops: the plaintext is never written here. A partial file
+    # Straight from the instance into sops: the plaintext is never written here. A partial file
     # is never left behind either.
     live_secrets | sops encrypt --filename-override "$SECRETS_FILE" /dev/stdin >"$SECRETS_FILE.tmp" ||
       {
         rm -f "$SECRETS_FILE.tmp"
-        die "Encrypting haos's secrets.yaml failed."
+        die "Encrypting $INSTANCE's secrets.yaml failed."
       }
     mv "$SECRETS_FILE.tmp" "$SECRETS_FILE"
     echo -e "${GREEN}✓${NC} pulled ${BOLD}secrets.yaml${NC} into $SECRETS_FILE ($(sops decrypt "$SECRETS_FILE" | fingerprints | wc -l) keys)"
@@ -200,7 +237,7 @@ diff)
   same=1
   show_diff || same=0
   show_secrets_diff || same=0
-  [ "$same" = 0 ] || echo "haos already matches the repo."
+  [ "$same" = 0 ] || echo "$INSTANCE already matches the repo."
   ;;
 
 deploy)
@@ -208,9 +245,9 @@ deploy)
   [ $# -le 1 ] || usage
   case "$action" in reload | restart) ;; *) usage ;; esac
   [ -e "$LOCAL_DIR/configuration.yaml" ] ||
-    die "No $LOCAL_DIR/configuration.yaml: adopt haos's first with \`just hass-pull\`."
+    die "No $LOCAL_DIR/configuration.yaml: adopt the instance's first with \`just hass-pull $INSTANCE\`."
   # Fail on a missing token, or an undecryptable secrets file, before touching anything.
-  api GET /api/ >/dev/null || die "Home Assistant's API refused the token, or $HASS_URL is unreachable."
+  api GET /api/ >/dev/null || die "Home Assistant's API refused $TOKEN_VAR, or $HASS_URL is unreachable."
   if secrets_managed; then
     sops decrypt "$SECRETS_FILE" >/dev/null || die "Can't decrypt $SECRETS_FILE with your keys."
   fi
@@ -223,12 +260,12 @@ deploy)
   show_diff || same=0
   show_secrets_diff || same=0
   if [ "$same" = 1 ]; then
-    echo "haos already matches the repo: nothing to deploy."
+    echo "$INSTANCE already matches the repo: nothing to deploy."
     exit 0
   fi
 
   echo
-  read -r -p "Deploy this to Home Assistant, then $action? [y/N] " confirm
+  read -r -p "Deploy this to Home Assistant ($INSTANCE), then $action? [y/N] " confirm
   case "$confirm" in [yY] | [yY][eE][sS]) ;; *)
     echo "Aborted."
     exit 0
@@ -284,7 +321,7 @@ deploy)
     echo -e "${GREEN}✓${NC} YAML configuration reloaded"
     echo "A new package that sets up an integration, a new dashboard, a change to"
     echo "configuration.yaml's own top-level keys, or a secret used by something that"
-    echo "doesn't reload needs \`just hass-deploy restart\`."
+    echo "doesn't reload needs \`just hass-deploy restart $INSTANCE\`."
     echo "Changed YAML dashboards show after Refresh in the dashboard's ⋮ menu."
   fi
   ;;
