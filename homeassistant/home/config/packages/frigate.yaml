@@ -3,8 +3,8 @@
 # and Frigate announces review items (alerts, detections) on frigate/reviews.
 #
 # The `home` and `away` profiles are defined in Frigate's config
-# (compose/frigate/frigate-config.nix): at home only the cat raises alerts, and only
-# alerts' footage is kept.
+# (compose/frigate/frigate-config.nix): at home the camera is off in Frigate (no live
+# view, detection or recording); away, everything tracked is recorded.
 
 # The active profile shows, and can be switched, through the Frigate integration's
 # select.virtual_frigate_profile (on the Home dashboard). The automation below goes
@@ -74,8 +74,8 @@ automation:
     alias: "Frigate: notify alerts"
     description: >-
       Notifies the phones of each new Frigate alert (review items of severity
-      `alert`: review.alerts.labels in Frigate's config, so the cat at home, the cat
-      and people away).
+      `alert`: review.alerts.labels in Frigate's config, the cat and people). Only
+      away: the home profile turns the camera off, so there are none at home.
     mode: queued
     max: 10
     triggers:

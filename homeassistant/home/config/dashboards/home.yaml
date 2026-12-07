@@ -60,7 +60,22 @@ views:
           # Frigate's camera: live view from Frigate's go2rtc, over MSE through the
           # Frigate integration's proxy (WebRTC would need port 8555, which apps-01
           # doesn't expose), plus Frigate's clips and timeline.
+          #
+          # Hidden on the home profile, which turns the camera off in Frigate. go2rtc
+          # doesn't follow that: it keeps serving the stream, fetched from the camera on
+          # demand, so without this the card would still show it live. "none" (no
+          # profile) is the base config, camera on.
+          - type: markdown
+            content: "**Camera off** — Frigate's home profile is active."
+            visibility:
+              - condition: state
+                entity: select.virtual_frigate_profile
+                state: home
           - type: custom:advanced-camera-card
+            visibility:
+              - condition: state
+                entity: select.virtual_frigate_profile
+                state_not: home
             cameras:
               - camera_entity: camera.living_room_living_room
                 live_provider: go2rtc
@@ -89,7 +104,7 @@ views:
             entity: binary_sensor.living_room_living_room_person_occupancy
             name: Person
           # Frigate's active profile, which packages/frigate.yaml sets from presence: home
-          # (only the cat alerts, and only alerts are kept) or away. Switchable by hand here.
+          # (camera off) or away (detection and recording). Switchable by hand here.
           - type: tile
             entity: select.virtual_frigate_profile
             name: Frigate profile

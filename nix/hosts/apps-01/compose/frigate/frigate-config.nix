@@ -78,20 +78,15 @@ let
         enabled = true;
         fps = 5;
       };
-      # Per camera, since Frigate defines profile overrides on each camera. At home only
-      # the cat is worth keeping: only it raises alerts (people are us), and only alerts'
-      # footage is kept, none for plain motion or for detections (people). Recording
-      # itself stays on: Frigate sets up a camera's recording stream only at startup, and
-      # only if its base config records, so a profile can't turn it back on later.
-      # Away is the base config: motion and everyone tracked.
+      # Per camera, since Frigate defines profile overrides on each camera. At home, the
+      # camera is off in Frigate: no live view, detection, recording or snapshots, and
+      # nothing for Home Assistant's occupancy sensors or notifications. The camera
+      # itself keeps running (its privacy mode is left alone). Away is the base config:
+      # motion and everything tracked, recorded. The base config must keep the camera on
+      # and recording: Frigate sets up a camera's recording stream only at startup, and
+      # only if its base config records, so a profile can turn things off, not on.
       profiles = {
-        home = {
-          record = {
-            motion.days = 0;
-            detections.retain.days = 0;
-          };
-          review.alerts.labels = [ "cat" ];
-        };
+        home.enabled = false;
         away = { };
       };
     };
