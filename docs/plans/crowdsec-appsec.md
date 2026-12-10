@@ -632,14 +632,25 @@ apps-01 (`compose/crowdsec/`):
 
 Check after deploy:
 
-- [ ] `{job="crowdsec-alerts"}` receives lines, `| json` exposes `scenario`,
-      `source_value` and the events; no `loki` plugin errors in CrowdSec's log.
-- [ ] Bans still happen (`cscli decisions list --origin crowdsec` shows new ones), and
-      the exported line of a banned alert carries the decision.
-- [ ] No more CRS alert with `920600` on `social` or `peertube`, nor from argunix's
-      webhook, while `920600` elsewhere (if any) still shows.
-- [ ] The "sqlite is not using WAL mode" warning is gone.
-- [ ] First `appsec-vpatch` bans: scanners only (LogQL on `scenario`).
+Deployed 2026-12-10 13:01:18 UTC.
+
+- [x] `{job="crowdsec-alerts"}` receives lines from the first seconds, `| json` exposes
+      `scenario`, `source_value`, `simulated`; the events and decisions stay JSON arrays
+      in the line (regexp or `json x="decisions"` to reach them). No plugin errors.
+- [x] Bans happen and are exported: at 13:01:21 52.205.20.183 (AWS) tripped
+      `appsec-vpatch` (two virtual patches in 0.5 s) and `http-sensitive-files`, and
+      both exported lines carry a 4 h `ban`, not simulated: the first enforced AppSec
+      ban.
+- [x] `920600` on ActivityPub: Meta fetched `/users/<id>` at 13:01:33-34 (200) with no
+      CRS alert, where it raised ~2 a minute before.
+- [ ] argunix's webhook: no CRS alert at the next GitHub delivery.
+- [x] The "sqlite is not using WAL mode" warning is gone from the new container's start.
+- [ ] First `appsec-vpatch` bans: scanners only (dashboard, Alert history row).
+
+The CrowdSec dashboard has an "Alert history (Loki)" row: alerts per scenario (CRS
+grouped as one family), enforced bans per scenario, top sources, CRS alerts per host,
+and the alert log, one line per alert (scenario · source (AS, country) · host and URI
+· BAN), with the full JSON in the line details.
 
 ### Step 2 — tune (≥ 2 weeks of step 1)
 

@@ -738,7 +738,7 @@
       "type": "timeseries",
       "title": "Alerts in CrowdSec's database, by scenario",
       "id": 13,
-      "description": "Local alerts LAPI currently holds (community blocklist excluded). A level, not a rate: it falls as old alerts are flushed.",
+      "description": "Local alerts LAPI currently holds (community blocklist excluded). A level, not a rate: it falls as old alerts are flushed (latest 5000 kept). The full history is in the Alert history row below.",
       "datasource": {
         "type": "prometheus",
         "uid": "Lxg23YOVk"
@@ -866,6 +866,396 @@
     },
     {
       "type": "row",
+      "id": 23,
+      "title": "Alert history (Loki: {job=\"crowdsec-alerts\"})",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 30
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 24,
+      "title": "Alerts by scenario",
+      "description": "Every alert the LAPI receives, exported to Loki by the export_to_loki profile (since 2026-12-10). CRS alerts (one per matching request) are grouped as one family; their scenario names carry the score.",
+      "datasource": {
+        "type": "loki",
+        "uid": "ae16b72e-51f7-45d8-a6a5-5a12e1d7b35a"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 31
+      },
+      "interval": "5m",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ],
+          "sortBy": "Total",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "ae16b72e-51f7-45d8-a6a5-5a12e1d7b35a"
+          },
+          "expr": "sum by (family) (count_over_time({job=\"crowdsec-alerts\"} | json scenario=\"scenario\" | label_format family=`{{ if hasPrefix \"anomaly score\" .scenario }}OWASP CRS (out-of-band){{ else }}{{ .scenario }}{{ end }}` [$__interval]))",
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "range",
+          "legendFormat": "{{family}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "id": 25,
+      "title": "Bans by scenario (enforced)",
+      "description": "Alerts that carried a ban decision, simulated ones excluded.",
+      "datasource": {
+        "type": "loki",
+        "uid": "ae16b72e-51f7-45d8-a6a5-5a12e1d7b35a"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 31
+      },
+      "interval": "5m",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ],
+          "sortBy": "Total",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "ae16b72e-51f7-45d8-a6a5-5a12e1d7b35a"
+          },
+          "expr": "sum by (scenario) (count_over_time({job=\"crowdsec-alerts\"} |= `\"type\":\"ban\"` | json scenario=\"scenario\", simulated=\"simulated\" | simulated=\"false\" [$__interval]))",
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "range",
+          "legendFormat": "{{scenario}}"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": 26,
+      "title": "Top sources (selected range)",
+      "description": "Sources with the most alerts, any scenario.",
+      "datasource": {
+        "type": "loki",
+        "uid": "ae16b72e-51f7-45d8-a6a5-5a12e1d7b35a"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 39
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Alerts",
+            "desc": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "ae16b72e-51f7-45d8-a6a5-5a12e1d7b35a"
+          },
+          "expr": "topk(20, sum by (ip, asn, cn) (count_over_time({job=\"crowdsec-alerts\"} | json ip=\"source.value\", asn=\"source.as_name\", cn=\"source.cn\" [$__range])))",
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "ip": "Source",
+              "asn": "AS",
+              "cn": "Country",
+              "Value": "Alerts"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": 27,
+      "title": "CRS alerts by host (selected range)",
+      "description": "OWASP CRS out-of-band alerts per target host: where tuning (Phase 4 step 2) starts.",
+      "datasource": {
+        "type": "loki",
+        "uid": "ae16b72e-51f7-45d8-a6a5-5a12e1d7b35a"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 39
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Alerts",
+            "desc": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "ae16b72e-51f7-45d8-a6a5-5a12e1d7b35a"
+          },
+          "expr": "sum by (fqdn) (count_over_time({job=\"crowdsec-alerts\"} | json scenario=\"scenario\" | scenario=~\"anomaly score.*\" | regexp `\"key\":\"target_fqdn\",\"value\":\"(?P<fqdn>[^\"]+)\"` [$__range]))",
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "fqdn": "Host",
+              "Value": "Alerts"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "id": 28,
+      "title": "Alerts by scenario (selected range)",
+      "description": "Totals of the bar chart on the left.",
+      "datasource": {
+        "type": "loki",
+        "uid": "ae16b72e-51f7-45d8-a6a5-5a12e1d7b35a"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 39
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Alerts",
+            "desc": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "ae16b72e-51f7-45d8-a6a5-5a12e1d7b35a"
+          },
+          "expr": "sum by (family) (count_over_time({job=\"crowdsec-alerts\"} | json scenario=\"scenario\" | label_format family=`{{ if hasPrefix \"anomaly score\" .scenario }}OWASP CRS (out-of-band){{ else }}{{ .scenario }}{{ end }}` [$__range]))",
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "family": "Scenario",
+              "Value": "Alerts"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "logs",
+      "id": 29,
+      "title": "Alerts",
+      "description": "Newest first. Open a line for the whole alert as JSON (events, rule IDs, decisions).",
+      "datasource": {
+        "type": "loki",
+        "uid": "ae16b72e-51f7-45d8-a6a5-5a12e1d7b35a"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 47
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": false,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "ae16b72e-51f7-45d8-a6a5-5a12e1d7b35a"
+          },
+          "expr": "{job=\"crowdsec-alerts\"} | json scenario=\"scenario\", ip=\"source.value\", asn=\"source.as_name\", cn=\"source.cn\", simulated=\"simulated\" | regexp `\"key\":\"target_fqdn\",\"value\":\"(?P<fqdn>[^\"]+)\"` | regexp `\"key\":\"uri\",\"value\":\"(?P<uri>[^\"]*)\"` | line_format `{{ .scenario }} \u00b7 {{ .ip }} ({{ .asn }}, {{ .cn }}){{ if .fqdn }} \u00b7 {{ .fqdn }}{{ .uri }}{{ end }}{{ if contains \"\\\"type\\\":\\\"ban\\\"\" __line__ }} \u00b7 BAN{{ if eq .simulated \"true\" }} (simulated){{ end }}{{ end }}`",
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "type": "row",
       "title": "Health",
       "id": 15,
       "collapsed": false,
@@ -873,7 +1263,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 30
+        "y": 57
       },
       "panels": []
     },
@@ -890,7 +1280,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 31
+        "y": 58
       },
       "fieldConfig": {
         "defaults": {
@@ -966,7 +1356,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 31
+        "y": 58
       },
       "fieldConfig": {
         "defaults": {
@@ -1031,7 +1421,7 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 39
+        "y": 66
       },
       "fieldConfig": {
         "defaults": {
@@ -1101,7 +1491,7 @@
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 39
+        "y": 66
       },
       "fieldConfig": {
         "defaults": {
@@ -1172,7 +1562,7 @@
         "h": 4,
         "w": 6,
         "x": 12,
-        "y": 39
+        "y": 66
       },
       "fieldConfig": {
         "defaults": {
@@ -1235,7 +1625,7 @@
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 39
+        "y": 66
       },
       "fieldConfig": {
         "defaults": {
@@ -1298,7 +1688,7 @@
         "h": 6,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 70
       },
       "fieldConfig": {
         "defaults": {
