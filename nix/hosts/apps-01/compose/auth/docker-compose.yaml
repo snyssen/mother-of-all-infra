@@ -1,6 +1,6 @@
 services:
   lldap:
-    image: lldap/lldap:v0.6.3@sha256:2a8454b668c1aba7157e832eab0e242e1e7eb5fb7591d7e7774ba05286511ca8
+    image: lldap/lldap:v0.6.4@sha256:e788c81d3533c9af927d0ec077103f36c298b542223366da965d39ad3af89703
     restart: unless-stopped
     networks:
       - db
@@ -43,7 +43,7 @@ services:
       - ${AUTHELIA_CONFIG_PATH}:/config/configuration.yml:ro
 
   authelia_redis:
-    image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+    image: redis:8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96
     restart: unless-stopped
     networks:
       - authelia

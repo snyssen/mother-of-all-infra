@@ -22,7 +22,7 @@ services:
       - db
 
   sharkey_redis:
-    image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
+    image: redis:8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96
     restart: unless-stopped
     networks:
       - internal
@@ -37,7 +37,7 @@ services:
 
   # Translation backend, reached only from Sharkey.
   sharkey_deeplx:
-    image: ghcr.io/owo-network/deeplx:v1.3.1@sha256:f1af0bce495dedd71708317d098a37d4d23ee8f40fe3c634e72cb2e86e6ad93f
+    image: ghcr.io/owo-network/deeplx:v1.3.2@sha256:415294cf0dd4ccd6b7cd5972bfb5dcc5a62aeab95660cec00208d9605dce46e0
     restart: unless-stopped
     networks:
       - internal

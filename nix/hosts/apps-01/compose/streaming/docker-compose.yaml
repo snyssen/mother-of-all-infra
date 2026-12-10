@@ -157,7 +157,7 @@ services:
       - vpn
 
   lidatube:
-    image: thewicklowwolf/lidatube:0.2.59@sha256:84a2146074ad292ac193819105cf1998d4302298b689dbd12ebafafeefb591ee
+    image: thewicklowwolf/lidatube:0.2.61@sha256:dde98f4bf338ccfc02e3326179895c56b8906d3627fe5e6b32b52bb899b5c634
     restart: unless-stopped
     environment:
       - PUID=33
