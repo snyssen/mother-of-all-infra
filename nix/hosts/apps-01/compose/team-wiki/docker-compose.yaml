@@ -9,7 +9,7 @@
 # export package (Administration > Utilities > Import from Wiki.js 2.x).
 services:
   team-wiki:
-    image: requarks/wiki:3.7.0@sha256:471bfce0dad2d0826616c75d54c33c53dbddae4a38a3608aa3655b596bb3fdd5
+    image: requarks/wiki:3.8.1@sha256:6cca7e54cedf22297b490174cb6072ca2ba0a0fa12c7d3941fa1b320736dc674
     restart: unless-stopped
     networks:
       - web
