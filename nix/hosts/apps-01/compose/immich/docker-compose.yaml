@@ -61,7 +61,7 @@ services:
       retries: 10
 
   backup:
-    image: prodrigestivill/postgres-backup-local:16@sha256:3bf33549cd42c2556b6d3024e52ec2f97ab7e2be4d6f9a656baed100336daea3
+    image: prodrigestivill/postgres-backup-local:19@sha256:c140bd9b060456e865e432e482707f74d9df2ef660465538640bc3a7a00f0cb3
     restart: unless-stopped
     depends_on:
       database:
