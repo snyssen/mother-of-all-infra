@@ -1,0 +1,32 @@
+# CrowdSec's profiles: what the LAPI does with each alert. The first two are the
+# image's defaults (crowdsec v1.8.2, config/profiles.yaml), unchanged but for
+# on_success: continue instead of break, so that every alert still reaches the last
+# profile. Both only add decisions to an alert that has none yet, so evaluating more
+# profiles after a match never stacks a second ban.
+name: default_ip_remediation
+filters:
+  - Alert.Remediation == true && Alert.GetScope() == "Ip"
+decisions:
+  - type: ban
+    duration: 4h
+on_success: continue
+---
+name: default_range_remediation
+filters:
+  - Alert.Remediation == true && Alert.GetScope() == "Range"
+decisions:
+  - type: ban
+    duration: 4h
+on_success: continue
+---
+# Every alert, with its events and any decision the profiles above added, goes to Loki
+# through the `loki` notification (notifications/loki.yaml). The LAPI keeps only the
+# latest 5000 alerts (db_config.flush, image default) and CRS alone sends thousands a
+# day (one per matching request, docs/plans/crowdsec-appsec.md Phase 4), so Loki holds
+# the history: {job="crowdsec-alerts"} | json. Last, so the decisions are in the payload.
+name: export_to_loki
+filters:
+  - "true"
+notifications:
+  - loki
+on_success: break

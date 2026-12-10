@@ -7,6 +7,10 @@ services:
       - web
     volumes:
       - ./crowdsec/config.yaml.local:/etc/crowdsec/config.yaml.local:ro
+      # Alert export to Loki: the image's profiles plus a last one notifying every alert
+      # to the `loki` http notification (the LAPI keeps only the latest 5000 alerts).
+      - ./crowdsec/profiles.yaml:/etc/crowdsec/profiles.yaml:ro
+      - ./crowdsec/notifications/loki.yaml:/etc/crowdsec/notifications/loki.yaml:ro
       - ./crowdsec/acquis.d:/etc/crowdsec/acquis.d:ro
       - ./crowdsec/self-whitelist.yaml:/etc/crowdsec/parsers/s02-enrich/self-whitelist.yaml:ro
       - ./crowdsec/binary-cache-whitelist.yaml:/etc/crowdsec/parsers/s02-enrich/binary-cache-whitelist.yaml:ro

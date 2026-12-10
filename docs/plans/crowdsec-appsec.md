@@ -3,7 +3,10 @@
 Status: **Phase 3a deployed 2026-12-04 07:46 UTC** (block in-band on the covered
 routes, observe the federation paths; bans in 3b, federation review in 3c from
 2026-12-18). Phase 4 (OWASP CRS) step 1, detection, deployed 2026-12-05 19:37 UTC; tuning
-review (step 2) from 2026-12-19.
+review (step 2) from 2026-12-19. 3b's `CancelEvent()` check passed 2026-12-10; the
+alert history is capped at 5000, which CRS fills in hours, so alerts now go to Loki;
+3b's bans and the first two CRS exclusions written the same day (Phase 4 step 1
+findings and changes).
 Phase 1 ran from 2026-11-27 13:50;
 Phase 2 was cut to one week (see its notes). Plugin v1.8.2 on ingress since
 2026-12-04 07:17 UTC (connection reuse, see the latency note in Phase 2).
@@ -418,16 +421,32 @@ whatever AppSec does), or add `snyssen/appsec-observe` back last on 7423 (no blo
 
 AppSec matches lead to firewall bans of the source IP only once these hold:
 
-- [ ] `CancelEvent()` keeps the federation listener's matches away from the scenarios.
-      The docs describe it as "prevent … to create a crowdsec event", not explicitly as
-      bypassing scenarios. Check: for a federation match (rule hits on `7424/observe`),
-      `cscli alerts list -s crowdsecurity/appsec-vpatch` shows no (simulated) alert for
-      that IP. If it does, filter the federation listener out of the scenarios another
-      way before going on.
+- [x] `CancelEvent()` keeps the federation listener's matches away from the scenarios.
+      Tested 2026-12-10 12:17 UTC: from a public address, through ingress
+      (`curl --resolve matrix.snyssen.be:443:<ingress>`),
+      `/_matrix/federation/.env` and `/_matrix/federation/.git/config`, two distinct
+      virtual patches within a minute (what `appsec-vpatch` needs: `distinct:
+      rule_name`, capacity 1). Both went through `matrix-waf-observe` and got Synapse's
+      404, both matched on `7424/observe` (`vpatch-env-access`, `vpatch-git-config`: the
+      listener's first virtual-patch hits), and neither produced an alert of any kind,
+      nor a decision, for that IP. `CancelEvent()` drops the per-request alert as well.
 - [ ] Who the simulated bans would have hit is only scanners:
-      `cscli alerts list -s crowdsecurity/appsec-vpatch --since 168h` (and
+      `cscli alerts list -s crowdsecurity/appsec-vpatch --since 168h -l 0` (and
       `appsec-native`, `appsec-generic-test`) on apps-01, IPs checked like in Phase 2.
-      74 `appsec-vpatch` alerts were recorded in week 1.
+      74 `appsec-vpatch` alerts were recorded in week 1. On 2026-12-05 the latest 50
+      were all hosting providers (Google Cloud mostly, DigitalOcean, Hivelocity, …),
+      plus Cloudflare addresses (104.28.x): Cloudflare WARP egress, and the same range
+      shows up among the CRS alerts probing `/.env.bak` on `photos`, so scanners using
+      WARP rather than visitors. The 168 h review is no longer possible as written:
+      the LAPI keeps only the latest ~5000 alerts and CRS floods them (Phase 4, step 1
+      findings). `appsec-native` and `appsec-generic-test`: no alert.
+
+Decided 2026-12-10, without the full 168 h review: two weeks of data (Phase 2, 3a and
+the samples above) show only scanners, and these scenarios see virtual-patch matches
+only, none of the CRS false positives. Accepted risk: a ban on a shared egress
+(Cloudflare WARP, iCloud Private Relay) shuts out whoever else is behind it for 4 h, as
+CrowdSec's log-based scenarios already can. The three are out of `simulation.yaml` with
+the Phase 4 alert export below; from then on their alerts are in Loki.
 
 Then drop these three from `simulation.yaml`'s exclusions. Since Phase 4 it also holds
 `crowdsec-appsec-outofband` (CRS), so the file and its mount go only once that one is
@@ -546,16 +565,87 @@ Added to step 1 on 2026-12-05, so that tuning starts without Nextcloud's known n
 
 Check after deploy:
 
-- [ ] The three "no file matched pattern …crs-plugins…" warnings are gone, and no
-      seclang parse error mentions `snyssen-config.conf` or `nextcloud`.
+- [x] Deployed 2026-12-10 11:32 UTC. The `*-config.conf` and `*-before.conf` "no file
+      matched" warnings are gone (`*-after.conf` remains: no plugin has one), and no
+      parse error mentions `snyssen-config.conf` or `nextcloud`.
 - [ ] Nextcloud desktop or mobile sync over the public route raises no CRS alert
       (`cscli alerts list --since 1h`), where WebDAV requests (`PROPFIND`, …) would
       otherwise score on 911100.
 
+#### Step 1 findings (2026-12-10)
+
+Read from `cscli alerts list -o json` (`just apps-cscli …`): each CRS alert carries one
+event per matched rule, with the rule ID, message, matched zone and data, the URI and
+the host (`target_fqdn`), which is all tuning needs.
+
+- **The LAPI keeps only the latest ~5000 alerts** (`db_config.flush.max_items`, the
+  image's default 5000, alongside `max_age: 7d`), and CRS sends one alert per
+  matching request: ~3900 of the 5000 on 2026-12-10, so the alert history covered
+  only 5 hours. That throws away the data step 2 and 3b need. To fix before step 2.
+- In those 5 hours, 167 sources. Almost all scanners from hosting providers (Google
+  Cloud above all, AWS, …): file probes (`930130` restricted file 2959, `920440`
+  restricted extension 623, `920500` backup file 34), and `POST /` with injection
+  payloads on every host (`942550`, `934100`, `934130`, `932*`, …).
+- **False positive: ActivityPub actor fetches** (`920600` "Illegal Accept header:
+  charset parameter", 603, score 5 = threshold). `GET /users/<id>` (and `/outbox`,
+  `/followers`, …) on `social` with `Accept: application/ld+json;
+  profile="https://www.w3.org/ns/activitystreams"`, the media type ActivityPub
+  mandates; CRS reads the `profile` parameter as illegal. 597 from Meta's AS (Threads)
+  alone, the rest other instances. Federation fetches the actor to verify every
+  signature, and these paths are not in `wafObservePaths`: in-band CRS would break
+  federation with half the fediverse. Same for PeerTube's actors.
+- **False positive: GitHub webhooks to argunix** (`POST /webhook/github` from GitHub's
+  AS, score up to 70): Renovate's PR descriptions (markdown tables, HTML comments,
+  "if …" sentences) match RCE, XSS, SQLi and response-splitting rules in
+  `ARGS:json.pull_request.body` and `ARGS:json.changes.body.from`. In-band CRS would
+  cut CI off from GitHub.
+- Nothing from a residential address beyond scanners and one fediverse user's
+  instance (TalkTalk, the `920600` case above).
+- CrowdSec's memory rose from ~285 MB to ~370 MB over the five days.
+
+#### Changes from the findings (written 2026-12-10)
+
+apps-01 (`compose/crowdsec/`):
+
+1. **Alert history in Loki, not in the LAPI.** `crowdsec/profiles.yaml` (mounted over
+   the image's): the two default profiles, with `on_success: continue`, then
+   `export_to_loki`, matching every alert and notifying `loki`
+   (`crowdsec/notifications/loki.yaml`, the image's http plugin pushing to
+   `http://loki:3100/loki/api/v1/push`). One line per alert, the alert as JSON with
+   its events and decisions: `{job="crowdsec-alerts"} | json`. Loki has no retention
+   limit. The template was rendered against real alerts before deploy (valid push body,
+   lines parse back). The LAPI's own flush stays at the default (5000 alerts, 7 d).
+2. `config.yaml.local`: `db_config.use_wal: true`, as CrowdSec warns at every start.
+   The LAPI writes thousands of alerts a day now, and the firewall bouncers and
+   ingress's fail-closed WAF depend on it answering.
+3. `crowdsec/crs-plugins/snyssen/snyssen-before.conf`, the two false positives:
+   - 9900020: `920600` off for requests to `social` and `peertube` whose `Accept`
+     contains `https://www.w3.org/ns/activitystreams`.
+   - 9900030: all of CRS off for `POST /webhook/github` on `argunix` with a
+     `GitHub-Hookshot/` user agent. Coraza removes a rule's target only by exact key
+     (`ARGS:json.pull_request.body` works, `ARGS` and `ARGS:/regex/` do not), and
+     GitHub's text also sits under indexed keys (`json.commits.0.message`), so
+     narrowing to the body was not workable.
+   Both tested against Coraza v3.3 with stand-ins for the CRS rules: excluded where
+   intended, still matched on other hosts, paths, `Accept` values and user agents.
+4. `simulation.yaml`: 3b's three scenarios out; `crowdsec-appsec-outofband` stays.
+
+Check after deploy:
+
+- [ ] `{job="crowdsec-alerts"}` receives lines, `| json` exposes `scenario`,
+      `source_value` and the events; no `loki` plugin errors in CrowdSec's log.
+- [ ] Bans still happen (`cscli decisions list --origin crowdsec` shows new ones), and
+      the exported line of a banned alert carries the decision.
+- [ ] No more CRS alert with `920600` on `social` or `peertube`, nor from argunix's
+      webhook, while `920600` elsewhere (if any) still shows.
+- [ ] The "sqlite is not using WAL mode" warning is gone.
+- [ ] First `appsec-vpatch` bans: scanners only (LogQL on `scenario`).
+
 ### Step 2 — tune (≥ 2 weeks of step 1)
 
 For every CRS alert: route (host), path, rule IDs, source. Sort each into attack vs
-false positive, like Phase 2. Then, per false positive, the narrowest exclusion that
+false positive, like Phase 2. Source: Loki, `{job="crowdsec-alerts"} | json |
+scenario=~"anomaly score.*"` (the LAPI only keeps hours of them). Then, per false positive, the narrowest exclusion that
 removes it:
 
 - a hub exclusion plugin where one exists, added to `COLLECTIONS` and scoped to its

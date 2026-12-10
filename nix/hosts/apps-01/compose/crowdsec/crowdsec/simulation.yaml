@@ -1,18 +1,13 @@
-# AppSec matches do not turn into bans yet (docs/plans/crowdsec-appsec.md). Since Phase 3a
-# ingress's public routes are blocked in-band (each matching request gets a 403), but
-# the scenarios that would also ban the source IP at the firewall stay simulated:
+# AppSec matches that do not turn into bans yet (docs/plans/crowdsec-appsec.md).
 #
-# - appsec-vpatch, appsec-native, appsec-generic-test until Phase 3b: first, check that
-#   the federation listener's CancelEvent() keeps its matches away from these scenarios,
-#   and review who the simulated bans would have hit
-#   (`cscli alerts list -s crowdsecurity/appsec-vpatch --since 168h`), then drop them here.
-# - crowdsec-appsec-outofband (OWASP CRS, Phase 4) until CRS blocks in-band (step 3).
-#   It also counts appsec-default's out-of-band matches (experimental-no-user-agent),
-#   so check those alerts as well before dropping it. Delete this file and its mount in
-#   ../docker-compose.yaml once the list is empty.
+# Since Phase 3b (2026-12-10), virtual-patching matches on ingress's enforced routes ban
+# the source at the firewall (appsec-vpatch, appsec-native, appsec-generic-test, live).
+# The federation listener's matches never reach them (CancelEvent(), tested 2026-12-10).
+#
+# Still simulated: crowdsec-appsec-outofband (OWASP CRS, Phase 4) until CRS blocks
+# in-band (step 3). It also counts appsec-default's out-of-band matches
+# (experimental-no-user-agent), so check those alerts as well before dropping it. Delete
+# this file and its mount in ../docker-compose.yaml once the list is empty.
 simulation: off
 exclusions:
-  - crowdsecurity/appsec-vpatch
-  - crowdsecurity/appsec-native
-  - crowdsecurity/appsec-generic-test
   - crowdsecurity/crowdsec-appsec-outofband

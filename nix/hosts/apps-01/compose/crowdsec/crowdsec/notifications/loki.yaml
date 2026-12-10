@@ -1,0 +1,31 @@
+# CrowdSec alert export to Loki (profiles.yaml, export_to_loki): the image's http
+# notification plugin, pushing each batch of alerts to Loki's push API as one stream,
+# one log line per alert, the alert as JSON (the same shape as `cscli alerts list -o
+# json`: source, scenario, decisions, events with their meta: for AppSec, rule IDs,
+# messages, URI, host). Query: {job="crowdsec-alerts"} | json.
+#
+# The line's timestamp is when the batch was sent (alerts within one batch share it);
+# the alert's own times are in the line (start_at, stop_at, created_at). Labels stay
+# fixed so the stream count does not grow: filter on the JSON fields instead.
+type: http
+name: loki
+log_level: info
+
+group_wait: 10s
+group_threshold: 200
+max_retry: 5
+timeout: 15s
+
+format: |
+  {"streams":[{"stream":{"job":"crowdsec-alerts","host":"apps-01"},"values":[
+  {{- $ts := (now).UnixNano -}}
+  {{- range $i, $alert := . -}}
+  {{- if $i }},{{ end -}}
+  ["{{ $ts }}",{{ toJson $alert | toJson }}]
+  {{- end -}}
+  ]}]}
+
+url: http://loki:3100/loki/api/v1/push
+method: POST
+headers:
+  Content-Type: application/json

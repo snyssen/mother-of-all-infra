@@ -8,6 +8,13 @@ api:
       # config used a single /24 matching that box's specific bridge subnet; this
       # host's subnets are non-deterministic, so trust the whole range instead.
       - "172.16.0.0/12"
+# WAL, as CrowdSec warns at every start ("LAPI might become unresponsive when inserting
+# the community blocklist"): AppSec writes thousands of alerts a day since CRS
+# (docs/plans/crowdsec-appsec.md, Phase 4), and the firewall bouncers and ingress's
+# fail-closed WAF depend on the LAPI answering. flush stays at the image's default
+# (5000 alerts, 7d): the alert history lives in Loki (profiles.yaml, export_to_loki).
+db_config:
+  use_wal: true
 # level: full (not the docs' other option, "aggregated") per the web UI's own
 # Metrics page, which wants per-parser/per-scenario detail, not just minimal
 # low-cardinality aggregates. listen_addr/listen_port left at the image's own
