@@ -1,6 +1,7 @@
 # Streaming stack overhaul — plan
 
-Status: **Tools evaluated 2026-12-10; nothing changed yet.** Grew out of the
+Status: **Tools evaluated and Transmission/qBittorrent switch analysed 2026-12-10;
+nothing changed yet.** Grew out of the
 [data retention plan](retention.md#torrents), which hands its torrent policy over to
 this one.
 
@@ -46,10 +47,11 @@ checked against its source code, because its docs site could not be fetched.
 
 | Tool | Fit | Verdict |
 |---|---|---|
-| **[Cleanuparr](https://github.com/Cleanuparr/Cleanuparr)** | Supports **Transmission**, SABnzbd, Sonarr, Radarr, Lidarr. Stuck, failed, slow and metadata-stalled cleanup with a strike system, and a re-search after removal. **Unlinked downloads work with Transmission** (see below). Also scans for orphaned files no torrent claims. v2.11.3 (2026-11-29), active, GPL-3.0. | **Adopt.** The only tool that covers problems 1 and 2 with Transmission. Its drawback is the configuration model. |
-| [decluttarr](https://github.com/ManiMatter/decluttarr) | Declarative YAML config, secrets from env or file, which is exactly the model wanted. But it supports **qBittorrent and SABnzbd only**: `remove_done_seeding` and `remove_stalled` are qBittorrent-only, and it never checks hardlinks. No releases; installed from a branch. | Reject, unless Transmission is replaced by qBittorrent ([open question](#open-questions)). |
+| **[Cleanuparr](https://github.com/Cleanuparr/Cleanuparr)** | Supports **Transmission**, SABnzbd, Sonarr, Radarr, Lidarr. Stuck, failed, slow and metadata-stalled cleanup with a strike system, and a re-search after removal. **Unlinked downloads work with Transmission** (see below). Also scans for orphaned files no torrent claims. v2.11.3 (2026-11-29), active, GPL-3.0. | **Adopt if staying on Transmission.** The only tool that covers problems 1 and 2 with Transmission. Its drawback is the configuration model. |
+| [decluttarr](https://github.com/ManiMatter/decluttarr) | Declarative YAML config, secrets from env or file, which is exactly the model wanted. But it supports **qBittorrent and SABnzbd only**: `remove_done_seeding` and `remove_stalled` are qBittorrent-only, and it never checks hardlinks. No releases; installed from a branch. | **Adopt with qBittorrent**, for the queue cleanup ([switch analysis](#transmission-or-qbittorrent)). |
 | [prunerr](https://github.com/rpatterson/prunerr) | Transmission, hardlink-aware, but it's a *perma-seed* tool: it keeps everything seeding and deletes only when disk space runs low. That's the opposite of the policy. The GitHub mirror is stale (last release 2023-11); development moved to GitLab, unverified. | Reject |
 | [Maintainerr](https://github.com/Maintainerr/Maintainerr) | Library cleanup driven by watch status, with Jellyfin support, and Transmission support since v3.28. | Out of scope: deleting media stays a manual decision. Noted in case that changes. |
+| [qbit_manage](https://github.com/StuffAnThings/qbit_manage) | qBittorrent only. Tags torrents with no hardlinks outside the download root (`noHL`). A `share_limits` group with `cleanup: true` removes matching torrents **with their data**, through a recycle bin with its own retention. Also cleans up orphaned files, with retention. YAML config, secrets via `!ENV`, ships with `dry_run` on, runs on a schedule. | **Adopt with qBittorrent**, for the torrent policy ([switch analysis](#transmission-or-qbittorrent)). |
 
 **How Cleanuparr does the torrent policy with Transmission.** Read from its source,
 `main` on 2026-12-10:
@@ -79,6 +81,91 @@ Two ways to handle it:
 - **Seed it from Nix**: the UI is backed by a REST API (`/api/...` controllers), so a
   oneshot could PUT the config after start. That's fragile across upgrades, so only do it
   if the config turns out to drift.
+
+### Transmission or qBittorrent
+
+The torrent client's UI is almost never opened, so the choice comes down to which
+client makes the rest of this plan simpler. Analysed 2026-12-10.
+
+**What qBittorrent does *not* change: Cleanuparr.** In Cleanuparr's source, Transmission
+and qBittorrent have exactly the same feature set: queue checks, file blocking, orphan
+claims, seeding cleanup, unlinked, seeder filters, dead torrents, tag filters, error
+recovery. Switching gains nothing if Cleanuparr is the tool.
+
+**What it does bring**
+
+1. **A fully declarative torrent lifecycle.** The two qBittorrent-only tools
+   together cover what Cleanuparr does, with config files instead of a UI database:
+   - **qbit_manage** does the retention policy:
+     - `tag_nohardlinks` tags torrents in the \*arr categories whose files have no
+       hardlink outside the download root (`/data/torrent`).
+     - A `share_limits` group on that tag, with `cleanup: true` and a short
+       `max_seeding_time`, removes the torrent and its data. The data goes through its
+       recycle bin first (`recyclebin.empty_after_x_days`), which is a grace period for
+       free.
+     - The library (`/data/media`) is outside the download root, so the default
+       `ignore_root_dir: true` is right. Links *inside* `/data/torrent`, such as
+       cross-seeds, don't count as "still in the library".
+     - It also moves orphaned files to a holding directory with their own retention,
+       and refuses to touch more than a set number of them in one run.
+   - **decluttarr** does stuck downloads, for Sonarr, Radarr, Lidarr, and SABnzbd as
+     well: failed downloads and imports, missing metadata, slow and stalled downloads.
+     Stalled and metadata detection need qBittorrent, which is why it's no use with
+     Transmission.
+   - Both are YAML, rendered by `sops.templates` like `sabnzbd.ini`. Secrets come through
+     `!ENV`, and decluttarr also takes `api_key_file`. That meets
+     [goal 4](#goal) for the download side, which Cleanuparr can't.
+2. **Port forwarding without the timer.** gluetun runs
+   `VPN_PORT_FORWARDING_UP_COMMAND` each time ProtonVPN hands out a port, and its wiki
+   gives the qBittorrent version: a `wget` to `/api/v2/app/setPreferences` setting
+   `listen_port`, plus a down command resetting it, which works around a qBittorrent bug
+   on reconnects. That replaces `transmission-peer-port` and its timer, which polls
+   every 5 minutes. The repo's comment explains why Transmission couldn't do this:
+   gluetun's image can't do Transmission's RPC session handshake.
+3. **Native categories and tags.** Transmission has no categories: the \*arr apps (and
+   Cleanuparr) use the last directory of the download path instead. qBittorrent's
+   categories and tags are what the tools above match on.
+4. **The ecosystem default.** TRaSH Guides and most \*arr tooling assume qBittorrent
+   first, which this evaluation shows: decluttarr and qbit_manage are the
+   qBittorrent-only half.
+
+**What it costs**
+
+| Item | Work |
+|---|---|
+| Container | Swap `torrent` for `lscr.io/linuxserver/qbittorrent`, same `network_mode: service:vpn`, same mounts (`/config` → `/mnt/bulk/torrent`, `/data/torrent`). |
+| Web UI port | **Not 8080**: SABnzbd already listens on 8080 in the shared `vpn` namespace. Set `WEBUI_PORT` (for example 8090), point the Traefik `torrent` service at `vpn:8090`, and use the same port in gluetun's up command. |
+| Config | Install `qBittorrent.conf` before start, as `settings.json` is today. qBittorrent writes its config back on exit, like Transmission, so it gets installed on every start. Keys to set: save path `/data/torrent`, categories, the localhost auth bypass (`WebUI\LocalHostAuth=false`), and an auth whitelist for Traefik's network, which keeps today's model of no client login behind Authelia. Without a configured login, recent versions print a new temporary password on every start. **Check the exact key names against the current version.** |
+| Disk I/O | libtorrent 2 uses memory-mapped files by default, which has a history of trouble on network filesystems, and `/mnt/bulk` is NFS. Set the disk I/O type to POSIX-compliant, or use the image's `libtorrentv1` tag. Unverified for this setup: watch memory and throughput after the switch. |
+| gluetun | Add the up and down commands. Remove `transmission-peer-port` and its timer from `default.nix`. |
+| \*arr apps | Add qBittorrent as a download client in Sonarr, Radarr and Lidarr with the same categories (`tv`, `movies`, `music`), and disable Transmission. Remove it once its queue is empty. UI work, or Configarr if [phase 4](#phase-4-configarr) comes first. |
+| Existing torrents | See below. |
+| Backups | None today and none after: the client's config holds no state worth keeping beyond the torrent list. |
+
+**The existing torrents.** Two options:
+
+- **Start fresh (recommended).** Point the \*arr apps at qBittorrent and let Transmission
+  run, without the forwarded port, until its last download finishes. Then remove every
+  Transmission torrent *with data* and drop the container. This frees no space for media
+  still in the library, because the library copy is the other hardlink. It only frees
+  space for torrents already orphaned, which is the cleanup the policy wants anyway. The
+  only loss is the seeding of old torrents. Before removing torrents from a private
+  tracker, check whether it requires a minimum seed time.
+- **Migrate.** Add each `.torrent` from Transmission's `/mnt/bulk/torrent/torrents/` to
+  qBittorrent with the same save path and category, then let it recheck. That's
+  scriptable through qBittorrent's API, but no well-known tool was found, and the
+  recheck reads every byte over NFS. Only worth it if keeping old torrents seeding
+  matters.
+
+**Effort: small to moderate**, about the size of one stack change plus UI work in three
+\*arr apps. Risk is low. The two clients can overlap, so there's no download downtime,
+and going back means pointing the \*arr apps at Transmission again. Only one of the two
+can hold the forwarded port at a time.
+
+**Recommendation: switch, and use qbit_manage plus decluttarr instead of Cleanuparr.**
+With the UI irrelevant, the deciding points are declarative config (goal 4) and losing
+the peer-port timer. Two tools instead of one is the price. If the switch doesn't
+happen, Transmission plus Cleanuparr remains a complete answer to problems 1 and 2.
 
 ### Library integrity
 
@@ -138,7 +225,8 @@ current apps before adopting it. It doesn't cover Transmission.
 ## Plan
 
 Each phase stands alone, can be reverted, and is worth doing even if the later ones
-never happen.
+never happen. Phase 2 has two variants, depending on the
+[client decision](#transmission-or-qbittorrent).
 
 ### Phase 0: checks before anything else
 
@@ -155,7 +243,21 @@ never happen.
 Pin each \*arr app's API key through env vars, with the current keys moved into
 `nix/hosts/apps-01/data/streaming.yaml`, so they don't change. Nothing else changes.
 
-### Phase 2: Cleanuparr
+### Phase 2: torrent lifecycle and queue cleanup
+
+**With qBittorrent** ([recommended](#transmission-or-qbittorrent)):
+
+1. Switch the client, as described in the analysis: `qBittorrent.conf`, `WEBUI_PORT`,
+   gluetun's up and down commands, and the \*arr download clients. Drain Transmission,
+   then remove it and `transmission-peer-port`.
+2. **decluttarr** for the queue jobs, with its config rendered by sops.
+3. **qbit_manage**, first with `dry_run` on: `tag_nohardlinks` for the \*arr categories,
+   orphan cleanup, and a `share_limits` group on `noHL` with `cleanup: true`. Check a
+   week of dry-run output, then turn it on. Keep the recycle bin, with
+   `empty_after_x_days` at around 7.
+
+**With Transmission**, Cleanuparr:
+
 
 1. Add the container to the stack. It needs:
    - the \*arr apps and Transmission reachable. Transmission is on the `vpn` service's
@@ -213,11 +315,10 @@ Configarr stalls.
 
 ## Open questions
 
-- **Switch Transmission for qBittorrent?** It would open up decluttarr (declarative) and
-  qbit_manage, which are qBittorrent-only. It isn't needed for the policy, since
-  Cleanuparr covers Transmission.
-- Should Cleanuparr's database go to the central Postgres (it supports it) instead of
-  SQLite, so the `databases` plan covers it?
+- **Transmission or qBittorrent**: see the [analysis](#transmission-or-qbittorrent). The
+  recommendation is to switch.
+- If staying on Transmission: should Cleanuparr's database go to the central Postgres
+  (it supports it) instead of SQLite, so the `databases` plan covers it?
 - checkrr's full scan over NFS on ~10 TB: how long does it take, and does it compete with
   the nightly backups? Measure it on music first.
 - How far should Configarr go? Quality profiles only, or every setting it supports?

@@ -359,8 +359,9 @@ free. Transmission therefore keeps no seed ratio or idle limit, and *Remove Comp
 stays off in the \*arr apps.
 
 **Implementation moved to the [streaming stack overhaul](streaming-overhaul.md)**:
-Cleanuparr's *Unlinked* job plus a seeding rule do exactly this with Transmission. That
-plan also covers checking that the hardlinks really work first.
+qbit_manage after a switch to qBittorrent (recommended there), or Cleanuparr if
+Transmission stays. Both do exactly this. That plan also covers checking that the
+hardlinks really work first.
 
 ---
 
