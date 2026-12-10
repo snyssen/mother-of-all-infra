@@ -46,7 +46,7 @@ services:
       - /var/lib/app-data/audiobookshelf/metadata:/metadata
 
   torrent:
-    image: lscr.io/linuxserver/transmission:4.1.4@sha256:dcb8d17da64dbcdcb3662a3dbaa491d864d0f3eb6f8c0701244a25a61abf0da9
+    image: lscr.io/linuxserver/transmission:4.1.4@sha256:54d90761b75cac1c2af6901ce6edaac037cbd77ce8624236321e33154602f76a
     restart: unless-stopped
     network_mode: service:vpn
     environment:
@@ -88,7 +88,7 @@ services:
       - vpn
 
   radarr:
-    image: lscr.io/linuxserver/radarr:7.0.3@sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b
+    image: lscr.io/linuxserver/radarr:7.0.3@sha256:aadd795db4c32fd8a94afce373491d37e8030a1c876b845b5eb37f18e79b9bda
     restart: unless-stopped
     environment:
       - PUID=33
@@ -102,7 +102,7 @@ services:
       - vpn
 
   lidarr:
-    image: lscr.io/linuxserver/lidarr:3.1.6@sha256:3f8b3852b29be71c5cc3d070350d9993931323c96d0fadfbc64235794b3fc1af
+    image: lscr.io/linuxserver/lidarr:3.1.6@sha256:d5d36bde027db0f0a220998405133b91f2e0bb72126a581677457c05a251d6e4
     restart: unless-stopped
     environment:
       - PUID=33
@@ -116,7 +116,7 @@ services:
       - vpn
 
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:3.1.0@sha256:5411875d60114c4cedeb0a681b531da790b22e1901d7b15563a742dccea6e628
+    image: lscr.io/linuxserver/prowlarr:3.1.0@sha256:425932f2e287921add8ce5378730de5120e4375f697006d948f1cd6abc209f67
     restart: unless-stopped
     environment:
       - PUID=33
@@ -129,7 +129,7 @@ services:
       - vpn
 
   bazarr:
-    image: lscr.io/linuxserver/bazarr:1.6.2@sha256:77e30b8d0b2c2c5e23b011bb14b37ca590f17627bf2f0b4852323a3e6acd3ec6
+    image: lscr.io/linuxserver/bazarr:1.6.2@sha256:0cefde35456b7091f6431186d125f70b979584f1761b88e06656384a8e53fada
     restart: unless-stopped
     environment:
       - PUID=33
