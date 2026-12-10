@@ -67,6 +67,8 @@ nav:
       - Backup server on NixOS: plans/backup-server-nixos.md
       - Backrest declarative config: plans/backrest-declarative-config.md
       - UniFi gateway and IoT VLAN: plans/unifi-gateway.md
+      - Data retention: plans/retention.md
+      - Streaming stack overhaul: plans/streaming-overhaul.md
   - Archive:
       - archive/index.md
       - apps migration plan: archive/apps-migration-plan.md

@@ -1,0 +1,389 @@
+# Data retention — plan
+
+Status: **Inventory done 2026-12-10; nothing changed yet.**
+
+## Goal
+
+Give every data store that grows on its own a deliberate retention policy, before
+`/mnt/bulk` fills up. That means a store that adds data without anyone acting, such as
+logs, metrics, recordings, caches and backups. Storage measured 2026-12-10 from
+Prometheus:
+
+| Filesystem | Used |
+|---|---|
+| `/mnt/bulk` (hypervisor-01 btrfs, NFS to apps-01) | 13.4 TB, **67%** |
+| `/mnt/vmstore` (hypervisor-01) | 58% |
+| backup server `disk1` / `disk2` | 44% / **71%** |
+| ingress `/` (small VPS disk) | 48% |
+| apps-01 `/` | 35% |
+
+### The rule
+
+| Category | Retention | Why |
+|---|---|---|
+| Media (movies, TV, music, audiobooks, podcasts, books, PeerTube) | **None.** Deleted by hand. | Whether something has been watched is a human decision. |
+| Documents (Paperless, Nextcloud, Immich photos) and other user data | **None.** Kept forever. | Irreplaceable. |
+| Monitoring and observability | **Yes** | Logs and metrics lose their value with age. |
+| Recordings (Frigate) | **Yes** | An event matters for days. Anything worth keeping is downloaded and filed as a document. |
+| Caches (Nix binary cache, federated media) | **Yes** | They can be rebuilt by definition. |
+| Backups | **Yes**, long but not forever | Data that is kept forever is in every recent snapshot anyway. Everything else is obsolete after a while. |
+
+## Inventory
+
+Status per store, against the code as of 2026-12-10. **Action** links to the matching
+section below.
+
+### Already has a policy
+
+| Store | Where | Policy | Defined in | Action |
+|---|---|---|---|---|
+| Prometheus TSDB | apps-01 `/var/lib/app-data/monitoring/prometheus` | 1 year, by time only. 7.8 GB for its first ~30 days; about 100–120 GB once a full year is kept. | `compose/monitoring/docker-compose.yaml` | [Add a size cap](#prometheus-size-cap) |
+| Frigate recordings | `/mnt/bulk` (Frigate media) | Motion 3 d, detections 14 d, alerts 30 d, snapshots 30 d. Also deletes the oldest footage when the pool is nearly full. | `compose/frigate/frigate-config.nix` | None |
+| Backrest, on-site and B2 | both restic repos | 14 daily, 4 weekly, 6 monthly, 1 yearly. Prune weekly on-site, monthly on B2. | `nix/hosts/apps-01/backrest.nix` | [Drop the yearly snapshot](#backups-drop-the-yearly-snapshot) |
+| B2 hidden files | bucket `snyssen-be-autorestic` | Deleted 30 days after hiding. The key cannot delete, so this is the only real deletion. | Bucket lifecycle rule, set by hand at creation (see `docs/operations/backups.md`, appendix) | [Bring under Terraform](#b2-bucket-under-terraform) |
+| blackfog restic | on-site REST server, `/blackfog/` | 48 hourly, 7 daily, 4 weekly | `nix/hosts/blackfog/backup.nix` | None |
+| Postgres dumps (central, Immich, Dawarich) | `/mnt/bulk/backups/{postgres,immich,dawarich}` | 7 days. Older states live in restic. | each stack's `docker-compose.yaml` | None |
+| Paperless export | `/mnt/bulk/paperless/export` | Mirrors the library (`--delete`) | `compose/paperless/default.nix` | None |
+| Sharkey remote media | `/mnt/bulk/sharkey/files` | Cleared monthly | `compose/sharkey/default.nix` | None |
+| ntfy cache | ntfy container | 48 h | `compose/ntfy/docker-compose.yaml` | None |
+| CrowdSec LAPI | CrowdSec database | Latest 5,000 alerts, 7 d (image default) | `compose/crowdsec/crowdsec/config.yaml.local` | None. Long-term history lives in Loki ([keep it 365 d](#loki-logs)). |
+| CrowdSec web UI statistics | `/var/lib/app-data/crowdsec-web-ui` | 365 d | `compose/crowdsec/crowdsec-web-ui-configuration.nix` | None |
+| Nix store, every host | `/nix/store` | `nh clean --keep-since 4d --keep 3` | `nix/modules/nixos/nh.nix` | None |
+| journald, every NixOS host | `/var/log/journal` | systemd default: by size, not age (10% of the filesystem, at most 4 GiB) | none (default) | None. Also covers apps-01's container logs (journald log driver). |
+| Backup server Docker logs | backup server | 3 files × 100 MB | `ansible/hosts/host_vars/backup.snyssen.be/vars.yml` | None |
+
+### Needs a policy, none today
+
+| Store | Where | Today | Action |
+|---|---|---|---|
+| **Loki** | apps-01 `/var/lib/app-data/monitoring/loki` | Kept forever: no compactor, no `retention_period` | [Loki logs](#loki-logs) |
+| **Nix binary cache** (Garage bucket `cache`) | apps-01 `/var/lib/app-data/garage` | Kept forever. argunix pushes every CI build. | [Binary cache](#binary-cache-garage) |
+| **Synapse remote media** | `/mnt/bulk/matrix/synapse/media_store` | Kept forever. Also backed up, off-site included. | [Synapse remote media](#synapse-remote-media) |
+| **Traefik log files on ingress** | ingress `/var/log/traefik/{access,traefik}.log` | Nothing rotates them | [Ingress Traefik logs](#ingress-traefik-logs) |
+| **Pre-cutover autorestic snapshots** | both restic repos | Never forgotten: plan retention can't reach them | [Autorestic snapshots](#autorestic-snapshots) |
+| **Seeding torrents** | `/mnt/bulk/streaming/torrent` | Seeded with no limit, as far as the repo shows | [Torrents](#torrents) |
+
+### Left to app defaults, not in the repo
+
+These may be fine as they are. Either confirm each one and write it down, or set it in
+code.
+
+| Store | Default | Note |
+|---|---|---|
+| Nextcloud trash and versions | `auto`: kept at least 30 days, deleted when space runs low | The only automatic deletion among documents. It can be pinned with `trashbin_retention_obligation` and `versions_retention_obligation`. |
+| Paperless trash | 30 days (`PAPERLESS_EMPTY_TRASH_DELAY`) | |
+| Immich trash | 30 days (set in the admin UI) | |
+| Technitium query logs (Query Logs (Sqlite) app) and Technitium log files | App and server settings. The `technitium_dns_setup` role sets neither. | Check `maxLogDays` in the app's config and "delete log files after" in the logging settings. |
+| Home Assistant recorder | 10 days (`purge_keep_days`) | Not in `homeassistant/home/config`. HAOS's own automatic backups are a UI setting too. |
+| \*arr apps' own backups | About 4 weeks | Inside `/config`, already in restic. |
+| UniFi autobackups | Controller setting | Backed up by the `unifi` plan. |
+| Grafana | Dashboard versions and annotations, app defaults | Small |
+
+### Unbounded but small: leave as is
+
+| Store | Today |
+|---|---|
+| Speedtest Tracker results | `PRUNE_RESULTS_OLDER_THAN=0`: never pruned |
+| SABnzbd history | `history_retention = 0`: kept forever |
+| Umami analytics | No retention feature. Grows slowly in Postgres. |
+| Dawarich location points | User data, treated like documents |
+| Syncthing | No file versioning, so nothing piles up |
+| Alertmanager, Gatus | Built-in caps |
+
+### Not covered here
+
+- **`/mnt/vmstore` on hypervisor-01** (58%): beyond the VM disks, check for old images
+  left by `just hypervisor-build-vm-images`.
+- **Per-store sizes.** Prometheus only reports whole filesystems. Before choosing the
+  numbers below, run `du -sh` on apps-01 over the Loki, Garage and Synapse
+  `media_store/remote_*` directories.
+
+---
+
+## Monitoring
+
+### Loki logs
+
+Loki deletes nothing unless its **compactor** runs with retention enabled. Chunks are
+already compressed when they are written, so "compress, then delete" comes down to
+choosing the age at which logs are deleted. Proposed: **90 days** for everything, and
+**365 days** for `job="crowdsec-alerts"`. That stream is what the CrowdSec dashboard
+reads its alert history from, and it should match the web UI's 365-day statistics.
+
+In `compose/monitoring/loki-config.yaml`:
+
+```yaml
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  retention_delete_delay: 2h
+  delete_request_store: filesystem
+
+limits_config:
+  retention_period: 90d
+  retention_stream:
+    - selector: '{job="crowdsec-alerts"}'
+      priority: 1
+      period: 365d
+```
+
+Notes:
+
+- Only the TSDB index (schema v13, from 2024-04-10) is cleaned by retention. Chunks from
+  the old `boltdb-shipper`/v11 period stay until they are deleted by hand. Once retention
+  has run, check `/loki/chunks` for anything older than the cutoff, and drop the v11
+  entry from `schema_config` when nothing is left in it.
+- `/loki/compactor` sits inside the existing bind mount, so it needs no new tmpfiles
+  rule.
+
+### Prometheus size cap
+
+Keep `--storage.tsdb.retention.time=1y`. A year is enough history, and it fits on disk.
+
+Measured 2026-12-10: the oldest sample is ~30 days old (the stack started collecting
+during the migration), and the TSDB has grown by 1.6–2.3 GB a week, rising slightly as
+scrape jobs were added. That projects to **roughly 100–120 GB for a full year**.
+
+Add `--storage.tsdb.retention.size=200GB` as a safety net, not as the retention policy.
+It stays out of the way at the expected size. If a cardinality explosion fills the TSDB,
+Prometheus deletes the oldest blocks first, instead of the disk filling up. Check the
+growth again once the year is full, and raise the cap if it gets close.
+
+Downsampling was considered and rejected. Prometheus can't do it on its own, and every
+option (Thanos, a second Prometheus fed by recording rules) adds moving parts to save
+space that isn't needed.
+
+### Ingress Traefik logs
+
+Yes, they can go to journald easily. The traefik module (`nix/modules/nixos/traefik.nix`)
+gives both logs a `filePath`. Without one, Traefik writes to stdout, systemd sends that
+to the journal, and journald's size cap becomes the retention. ingress already ships its
+journal to Loki (`grafana-alloy.journald.enable`), so the logs keep reaching Loki, as
+`unit="traefik.service"` instead of `job="varlogs"`. ingress is the only host that
+imports the module.
+
+Change, in the module's `staticConfigOptions`:
+
+```nix
+accesslog.format = "json";   # was: filePath = "/var/log/traefik/access.log"
+log = {
+  level = "INFO";
+  format = "json";           # filePath removed
+};
+```
+
+Then remove `LogsDirectory`/`LogsDirectoryMode`/`UMask` and delete the old files under
+`/var/log/traefik`.
+
+Things to know:
+
+- **Both logs end up in one stream.** Access log lines have `RequestHost`, `RouterName`
+  and so on, while Traefik's own log has `level`/`msg`. JSON keeps them apart in LogQL,
+  for example `{unit="traefik.service"} | json | RouterName != ""`.
+- **The access log is the chattiest thing on ingress.** It now shares journald's cap
+  (10% of a ~26 GB disk) with everything else, so other logs on the host age out sooner.
+  If that turns out to matter, set `SystemMaxUse=` explicitly, or give Traefik its own
+  journal namespace (`LogNamespace=traefik`). A separate namespace needs its own Alloy
+  `journal` source, so try the plain version first.
+- **Update the docs** that point at the files: `docs/plans/crowdsec-appsec.md` mentions
+  `/var/log/traefik/access.log` and `traefik.log`, and the `{host="ingress"}` LogQL
+  examples there.
+
+The fallback is a `services.logrotate.settings.traefik` entry: daily, `rotate 14`,
+`compress`, `copytruncate`. Traefik doesn't reopen its files on a signal unless sent
+`USR1`, so use a `postrotate` that sends one, or `copytruncate`.
+
+---
+
+## Recordings
+
+Frigate is done: footage around alerts is kept 30 days, detections 14 days, motion
+3 days, snapshots 30 days, and the oldest footage goes first when the disk is nearly
+full. Nothing to change. Frigate's media isn't backed up, which is intended: an event
+worth keeping is downloaded and filed as a document.
+
+---
+
+## Caches
+
+### Binary cache (Garage)
+
+The `cache` bucket only grows. Every CI run (argunix) and every
+`just nix-build-cache*` pushes to it, and nothing removes old paths.
+
+Garage (v2.6 here) supports S3 bucket lifecycle rules for expiring objects by age, and
+for aborting incomplete multipart uploads. Proposed: **expire objects 30 days after
+upload**, and abort incomplete multipart uploads after 1 day.
+
+Set it the same way as the existing `garage-website` unit: an idempotent oneshot after
+`compose-garage.service`. Lifecycle configuration is only reachable through the S3 API,
+not the `garage` CLI, so the oneshot calls `aws s3api put-bucket-lifecycle-configuration`
+(or `mc ilm`) with the admin key:
+
+```json
+{"Rules": [
+  {"ID": "expire", "Status": "Enabled", "Filter": {"Prefix": ""},
+   "Expiration": {"Days": 30}},
+  {"ID": "abort-mpu", "Status": "Enabled", "Filter": {"Prefix": ""},
+   "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": 1}}
+]}
+```
+
+Know before choosing the number:
+
+- **Expiry counts from upload, not from last use.** A path that every build still uses,
+  such as a toolchain that hasn't changed, expires too. The next `nix copy` re-uploads it,
+  because the `.narinfo` it checks for is gone. With CI building every host from `main`,
+  anything still in use is back within a day.
+- **A short window with a broken entry.** The `.nar` is uploaded just before its
+  `.narinfo`, so both expire in the same daily lifecycle run. If a client reads in
+  between, Nix fails to substitute that one path and builds it instead. That's harmless.
+- **A proper LRU cleanup is out of reach.** Collecting garbage by what is still
+  referenced would need something like `attic` or `harmonia` in place of a plain S3
+  bucket. Not worth it for a cache.
+
+### Synapse remote media
+
+Synapse keeps a copy of every image and file seen from other servers, under
+`media_store/remote_content` and `remote_thumbnail`, forever. That's the problem Sharkey
+had, but worse: the `matrix` plan backs up the whole `media_store`, off-site included,
+so this cache is paid for on B2.
+
+In `compose/matrix/config/homeserver.yaml`:
+
+```yaml
+media_retention:
+  remote_media_lifetime: 90d
+```
+
+**Do not set `local_media_lifetime`.** The bridges (WhatsApp, Signal, Discord, Meta)
+upload every bridged image as *local* media, so a local lifetime would delete chat
+history.
+
+Also optional: exclude `remote_content`/`remote_thumbnail` from the `matrix` plan, since
+Synapse fetches them again from the origin server on demand.
+
+---
+
+## Backups
+
+### Backups: drop the yearly snapshot
+
+In `nix/hosts/apps-01/backrest.nix`, remove `yearly = 1` from
+`retention.policyTimeBucketed`. That leaves **14 daily, 4 weekly, 6 monthly: about
+6 months of history.** The same object is used by the on-site and the `-offsite` plans,
+so both change together.
+
+Effects:
+
+- On the next run, each plan forgets its yearly snapshot when that snapshot isn't also
+  one of the 6 monthly ones. Space comes back at the next prune: Sunday on-site, the 15th
+  on B2, and then 30 more days on B2.
+- **Deleted media now leaves the backups after about 6 months instead of up to a year.**
+  This is where most of the on-site space is: movies and TV, ~10 TB.
+- `docs/operations/backups.md` states the depth in two places ("daily 14 / weekly 4 /
+  monthly 6 / yearly 1"). Update both. The comment at the top of `backrest.nix` also
+  calls the depth a match for autorestic's. That's no longer true, so reword it.
+
+### Autorestic snapshots
+
+Plan retention never touches the pre-cutover snapshots (`ar:location:*`, host
+`snyssen.be`). They need `backrest-forget` / `backrest-forget-offsite`. Use the same
+6-month cutoff as above, in two steps:
+
+1. **Now**: forget everything older than 6 months, on both sides. With the cutoff on
+   2026-06-10, this only reaches autorestic snapshots, because Backrest's start at
+   2026-11-23. Narrow it with `--host snyssen.be` anyway, so it doesn't depend on that:
+
+   ```sh
+   backrest-forget          --before "6 months ago" --host snyssen.be --dry-run
+   backrest-forget          --before "6 months ago" --host snyssen.be
+   backrest-forget-offsite  --before "6 months ago" --host snyssen.be --dry-run
+   backrest-forget-offsite  --before "6 months ago" --host snyssen.be
+   ```
+
+2. **From 2027-05-23**, when Backrest's own history spans 6 months: forget every
+   remaining autorestic snapshot with `--before 2026-11-24 --host snyssen.be`. Backrest's
+   monthly snapshots then cover the same period.
+
+   To cut the B2 bill sooner, step 2 can run earlier. The trade-off is that restores
+   then can't go back further than Backrest's own history.
+
+On B2, freed space only shows on the bill after the monthly prune (the 15th) plus the
+30-day hide-to-delete delay. Forgetting on the 1st to 14th of a month therefore pays off
+about 6 weeks later. Starting a prune by hand from Backrest's repo page saves up to a
+month.
+
+### B2 bucket under Terraform
+
+**Not required for retention.** It would turn the hide-to-delete rule from documentation
+into code.
+
+The bucket doesn't need recreating. The Backblaze provider (`Backblaze/b2`) supports
+importing `b2_bucket` by bucket ID, so the existing bucket can be adopted in place with a
+Terraform `import` block. The bucket ID is in `b2 bucket get snyssen-be-autorestic`.
+Write `b2_bucket` to match the bucket exactly: name, `allPrivate`, `SSE-B2` default
+encryption, and the lifecycle rule. Then `just tf <stack> plan` must show **no changes**
+before anything is applied. `bucket_name` forces replacement, so a plan proposing
+destroy/create means the resource doesn't match yet. Check that the provider version in
+use documents import for `b2_bucket` before starting.
+
+Keep the restic application key **out** of Terraform. An imported key has no secret in
+state, and a Terraform-created key would put its secret in the state bucket. The key
+stays as documented in the backups appendix.
+
+This could live in a new `terraform/backblaze/` stack. The state bucket is already on
+Backblaze, so credentials are the only new thing.
+
+---
+
+## Torrents
+
+**Deleting a movie or series in the \*arr app does not remove its torrent.** "Delete
+files" removes the library files, which go to the \*arr's recycle bin if one is set. It
+never contacts the download client. Only the *Remove Completed* option ever removes
+torrents.
+
+That alone would not matter if the files were copies. They aren't. Transmission downloads to
+`/mnt/bulk/streaming/torrent`, which Sonarr/Radarr/Lidarr see under the same `/data`
+mount (`/mnt/bulk/streaming`). Importing therefore *hardlinks* the file into the library
+instead of copying it. Two names point at the same data, and the space comes back only
+when **both** are gone. Deleting from Jellyfin or the \*arr only removes the library
+name, and the torrent's copy keeps seeding with the full space still in use. The
+reverse is also true: removing the torrent with its data doesn't touch the library copy.
+
+So torrents need a retention policy of their own. The one chosen: **seed for as long as
+the media is in the library, and remove the torrent, with its data, once it isn't.** A
+torrent whose data is hardlinked into the library costs no extra space, so seeding it is
+free. Transmission therefore keeps no seed ratio or idle limit, and *Remove Completed*
+stays off in the \*arr apps.
+
+**Implementation moved to the [streaming stack overhaul](streaming-overhaul.md)**:
+Cleanuparr's *Unlinked* job plus a seeding rule do exactly this with Transmission. That
+plan also covers checking that the hardlinks really work first.
+
+---
+
+## Order of work
+
+Each step is independent and can be reverted. Ordered by space at stake, then by effort:
+
+1. **Drop the yearly snapshot** and **forget autorestic snapshots older than 6 months.**
+   Both cut the B2 bill. The first is one line; the second is a command run by hand.
+2. **Loki retention.** Config only, in one file.
+3. **Synapse remote media.** Config only, and it also shrinks the backups.
+4. **Torrents**: see the [streaming stack overhaul](streaming-overhaul.md), phases 0 and 2.
+5. **Garage lifecycle.** A new oneshot unit.
+6. **Ingress Traefik logs to journald.**
+7. **Prometheus size cap** (200 GB safety net).
+8. Once Backrest has 6 months of history (2027-05-23): **forget the remaining autorestic
+   snapshots.**
+9. Optional: B2 bucket into Terraform; pinning the app defaults listed above.
+
+## Open questions
+
+- Loki: 90 days for everything, or shorter for the chatty streams (ingress access log,
+  container logs) and longer for the rest?
+- Garage: 30 days, or tied to how often hosts are really rebuilt? purplehaze and gaming
+  may go weeks between switches.
+- Synapse: 90 days for remote media, or as short as Sharkey's month?

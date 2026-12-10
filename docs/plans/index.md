@@ -24,3 +24,9 @@ an obsolete banner.
   a UniFi Cloud Gateway (UCG-Max), retiring the self-hosted controller, an IoT VLAN
   reachable only from Home Assistant, and egress visibility and control. Hardware not
   bought yet.
+- **[Data retention](retention.md)** — inventory of every store that grows on its own
+  (logs, metrics, recordings, caches, backups), what already has a retention policy, and
+  the policy to add where none exists. Inventory done.
+- **[Streaming stack overhaul](streaming-overhaul.md)** — torrents removed once their
+  media leaves the library, stuck-download cleanup (Cleanuparr), library integrity
+  checks (checkrr), and declarative \*arr configuration (Configarr). Tools evaluated.
