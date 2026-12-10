@@ -525,8 +525,10 @@
           userinfo_signed_response_alg: none
           token_endpoint_auth_method: client_secret_basic
         # Same callback shape as Paperless (both are allauth with provider_id
-        # `authelia`), trailing slash included. client_secret_basic is what the legacy
-        # entry got by leaving the method unset; Tandoor's allauth worked against it.
+        # `authelia`), trailing slash included. client_secret_post, not the
+        # client_secret_basic Paperless still uses: the legacy entry left the method unset
+        # (so basic), but Tandoor 2.7.8's allauth sends the secret in the token request
+        # body and Authelia rejects that as invalid_client under basic.
         - client_name: Recipes
           client_id: "${config.sops.placeholder."compose-stacks/recipes/oidc/client_id"}"
           client_secret: "${config.sops.placeholder."compose-stacks/recipes/oidc/client_secret_hash"}"
@@ -539,7 +541,7 @@
             - email
             - groups
           userinfo_signed_response_alg: none
-          token_endpoint_auth_method: client_secret_basic
+          token_endpoint_auth_method: client_secret_post
         # The UUID in the redirect URI is the id of the login strategy inside Wiki.js's
         # own database, carried over unchanged from prod — so it is only right while
         # that strategy is the imported one. Recreating it in the wiki's admin UI gives
