@@ -29,5 +29,5 @@ an obsolete banner.
   the policy to add where none exists. Inventory done.
 - **[Streaming stack overhaul](streaming-overhaul.md)** — torrents removed once their
   media leaves the library, stuck-download cleanup, the switch to qBittorrent (for
-  qbit_manage and decluttarr), library integrity checks (checkrr), and declarative
+  qbit_manage and decluttarr), and declarative
   \*arr configuration (Configarr). Tools evaluated, qBittorrent chosen.

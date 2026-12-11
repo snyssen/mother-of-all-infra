@@ -1,7 +1,8 @@
 # Streaming stack overhaul — plan
 
 Status: **Tools evaluated 2026-12-10. Decided 2026-12-11: switch to qBittorrent, with
-qbit_manage and decluttarr. Nothing changed yet.** Grew out of the
+qbit_manage and decluttarr, and no integrity tool. Phase 0 done: Lidarr no longer
+hardlinks music, the rest is unchanged.** Grew out of the
 [data retention plan](retention.md#torrents), which hands its torrent policy over to
 this one.
 
@@ -17,7 +18,9 @@ least declarative stack on apps-01, and it has no answer for three problems:
 2. **Stuck downloads** (stalled, failed imports, endless metadata fetching) sit in the
    queues until someone notices.
 3. **Silent corruption in the library.** Several music tracks were found cut short:
-   playback stops partway through. Nothing detects this today.
+   playback stops partway through. Found in phase 0: Lidarr's tag writing on files
+   Transmission was seeding, now stopped. No integrity tool is added (see
+   [library integrity](#library-integrity)).
 
 And one goal in its own right:
 
@@ -112,7 +115,7 @@ recovery. Switching gains nothing if Cleanuparr is the tool.
 | Config | Install `qBittorrent.conf` before start, as `settings.json` is today. qBittorrent writes its config back on exit, like Transmission, so it gets installed on every start. Keys to set: save path `/data/torrent`, categories, the localhost auth bypass (`WebUI\LocalHostAuth=false`), and an auth whitelist for Traefik's network, which keeps today's model of no client login behind Authelia. Without a configured login, recent versions print a new temporary password on every start. **Check the exact key names against the current version.** |
 | Disk I/O | libtorrent 2 uses memory-mapped files by default, which has a history of trouble on network filesystems, and `/mnt/bulk` is NFS. Set the disk I/O type to POSIX-compliant, or use the image's `libtorrentv1` tag. Unverified for this setup: watch memory and throughput after the switch. |
 | gluetun | Add the up and down commands. Remove `transmission-peer-port` and its timer from `default.nix`. |
-| \*arr apps | Add qBittorrent as a download client in Sonarr, Radarr and Lidarr with the same categories (`tv`, `movies`, `music`), and disable Transmission. Remove it once its queue is empty. UI work, or Configarr if [phase 4](#phase-4-configarr) comes first. |
+| \*arr apps | Add qBittorrent as a download client in Sonarr, Radarr and Lidarr with the same categories (`tv`, `movies`, `music`), and disable Transmission. Remove it once its queue is empty. UI work, or Configarr if [phase 3](#phase-3-configarr) comes first. |
 | Existing torrents | See below. |
 | Backups | None today and none after: the client's config holds no state worth keeping beyond the torrent list. |
 
@@ -179,7 +182,7 @@ the labels; then the seeding rule with `DeleteSourceFiles`.
 
 | Tool | Fit | Verdict |
 |---|---|---|
-| **[checkrr](https://github.com/aetaric/checkrr)** | Runs ffprobe, a magic-number check and a MIME-type check, and stores a hash of every good file (bbolt DB) to notice later changes. Has `ffmpeg-quick` and `ffmpeg-full` modes, which look decode-based but are undocumented. On failure, it deletes the file and asks the \*arr app to grab it again. Sonarr and Radarr are documented; Lidarr is accepted as a `service` but the flow isn't described. Each app has `process: false` for report-only. YAML config, ntfy notifications, daily cron. v3.6.1 (2026-02), slow but alive. | **Adopt in report-only mode** first. Whether it catches *truncated* audio is undocumented, so test it on the known-bad tracks before trusting it. |
+| **[checkrr](https://github.com/aetaric/checkrr)** | Runs ffprobe, a magic-number check and a MIME-type check, and stores a hash of every good file (bbolt DB) to notice later changes. Has `ffmpeg-quick` and `ffmpeg-full` modes, which look decode-based but are undocumented. On failure, it deletes the file and asks the \*arr app to grab it again. Sonarr and Radarr are documented; Lidarr is accepted as a `service` but the flow isn't described. Each app has `process: false` for report-only. YAML config, ntfy notifications, daily cron. v3.6.1 (2026-02), slow but alive. | **Reject** (decided 2026-12-11, after reading its source). |
 | [Tdarr](https://github.com/HaveAGitGat/Tdarr) | Has health checks, but it's a distributed transcoder, which is far too heavy for this. | Reject |
 
 **Before any tool: find out why the tracks are truncated.** The pool is btrfs RAID1
@@ -199,8 +202,27 @@ Two checks:
 - **Scan the music library once**: `flac -t` for FLAC, and a full decode
   (`ffmpeg -v error -i <file> -f null -`) for everything else, comparing the duration
   decoded with the one in the header. Decoder errors alone are not enough: a truncated
-  MP3 decodes without a single error, and only the missing seconds give it away. This is
-  also the reference list to test checkrr against.
+  MP3 decodes without a single error, and only the missing seconds give it away.
+
+**No integrity tool, decided 2026-12-11.** Phase 0 found the cause of the truncation
+(Lidarr's tag writing on files Transmission was seeding) and removed it, and checkrr
+would add little on top of what is there:
+
+- Bitrot is btrfs's job: checksums, RAID1 repair, a monthly scrub, and alerts on its
+  error counters.
+- Its `ffmpeg-full` mode (source read at `323bef3`, 2026-07-11) runs
+  `ffmpeg -v error -i <file> -f null -` and calls a file bad on *any* stderr line. It
+  never compares durations. On the phase 0 scan it would miss the 241 truncated MP3s
+  and flag ~700 MP3s whose only fault is a harmless "invalid new backstep" or "Header
+  missing"; with `process: true` it would delete them.
+- Its per-file hash flags every change, and Lidarr rewrites tags all the time, so for
+  music it would be noise.
+- Its Lidarr removal (`connections/lidarr.go`) keeps the *last* album whose artist path
+  matches rather than the file's own, so it usually does nothing. When it does find
+  the file, it deletes it and rescans, but never sends an album search.
+
+If a check is ever wanted, phase 0's scan script is the one to keep: on a monthly
+timer, over files changed since its last run, reporting to Prometheus.
 
 ### Declarative \*arr configuration
 
@@ -217,8 +239,8 @@ pushes its indexers to the \*arr apps, so that part is effectively centralised),
 Bazarr, Jellyfin, Audiobookshelf. Those stay in their UIs, backed up by
 `streaming-config`.
 
-**A foundation that every tool needs: API keys from sops.** Configarr, decluttarr,
-checkrr and any exporter all need each \*arr app's API key. The Servarr apps read
+**A foundation that every tool needs: API keys from sops.** Configarr, decluttarr
+and any exporter all need each \*arr app's API key. The Servarr apps read
 `<APP>__<SECTION>__<KEY>` environment variables over `config.xml`
 (`SONARR__AUTH__APIKEY`, `RADARR__AUTH__APIKEY`, ...). Pinning each key from sops
 through the stack's env file makes the keys known to Nix, so every consumer can be
@@ -309,12 +331,16 @@ never happen.
   can't be checked. Short files still turn up with October and November 2026 mtimes, so
   this is still going on (see [Lidarr's tag writing](#phase-2-qbittorrent-and-the-torrent-lifecycle)).
 
-  Fix: re-download the damaged albums through Lidarr, but only once tag writing and
-  seeding no longer share an inode. Otherwise the new copies are cut too. Decided: Lidarr
-  copies instead of hardlinking ([phase 2](#phase-2-qbittorrent-and-the-torrent-lifecycle)).
-  The only music torrent still sharing its inode is Gorillaz's *The Mountain* (15
-  files, all `ok` in the scan). Remove that torrent, with its data, from Transmission:
-  the library keeps the inode through its own link.
+  The cause is stopped: Lidarr copies instead of hardlinking since 2026-12-11
+  ([phase 2](#phase-2-qbittorrent-and-the-torrent-lifecycle)), and the only music
+  torrent that still shared an inode (Gorillaz's *The Mountain*, all `ok`) was removed.
+
+  Fix: by hand, album by album, as they come up. Not a bulk re-download through Lidarr:
+  many albums were bought, digitally or on CD, and imported by hand, so no indexer may
+  have them, and 146 of the damaged files aren't tracked by Lidarr at all. The dry run
+  for the bulk version (81 Lidarr albums, 698 files) is in
+  `/root/music-check/plan-lidarr.tsv` on apps-01, with every damaged file in
+  `damaged-mapped.tsv` next to it.
 
 ### Phase 1: API keys from sops
 
@@ -385,25 +411,14 @@ Things to know:
   minimum seeding time. That minimum is all the seeding music gets, and the copy
   costs the album's size twice only for that long.
 
-### Phase 3: checkrr, report-only
-
-Add it with `process: false` for every \*arr app and ntfy notifications.
-- Start with `checkpath` on **music** only, then the rest.
-- Run it weekly, not daily: the first run reads every file over NFS, and later runs hash
-  them again.
-- Its DB is state worth keeping: put it in `/var/lib/app-data/checkrr` and back it up.
-
-Once it has caught the known-bad tracks, and only then, consider `process: true` for
-Lidarr. Restoring from a backup may still be the better fix (phase 0).
-
-### Phase 4: Configarr
+### Phase 3: Configarr
 
 Start with what has the most UI drift: quality profiles and custom formats for Sonarr
 and Radarr (TRaSH). Then download clients and notifications. Rendered by
 `sops.templates` like `sabnzbd.ini`, and run as a oneshot after `compose-streaming`, or
 on its own schedule. Lidarr last: its support is experimental.
 
-### Phase 5 (optional): Exportarr
+### Phase 4 (optional): Exportarr
 
 ### Alternative: move to nixarr
 
@@ -421,6 +436,4 @@ Configarr stalls.
   `libtorrentv1` tag is needed.
 - Do any of the current torrents come from a private tracker with a minimum seed time?
   That decides how soon Transmission's torrents can go.
-- checkrr's full scan over NFS on ~10 TB: how long does it take, and does it compete with
-  the nightly backups? Measure it on music first.
 - How far should Configarr go? Quality profiles only, or every setting it supports?
