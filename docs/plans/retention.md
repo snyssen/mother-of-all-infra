@@ -1,6 +1,6 @@
 # Data retention — plan
 
-Status: **Inventory done 2026-12-10. Steps 1–3 done, step 4 deferred, step 5 in progress (2026-12-11).**
+Status: **Inventory done 2026-12-10. Steps 1–3 and 5 done, step 4 deferred, step 6 in progress (2026-12-11).**
 
 ## Goal
 
@@ -175,6 +175,15 @@ log = {
 Then remove `LogsDirectory`/`LogsDirectoryMode`/`UMask` and delete the old files under
 `/var/log/traefik`.
 
+Measured on 2026-12-11 from Loki, over 7 days: the access log is 154 MB (about 22 MB a
+day, in Traefik's common log format), Traefik's own log 39 KB, and everything ingress
+already sends to the journal about 4 MB. JSON lines and journal overhead make that a
+few times larger in the journal, against a default cap of about 2.6 GB: still more than
+a week on the host, with Loki's 90 days behind it.
+
+Also set: `LogRateLimitIntervalSec=0` on `traefik.service`. journald's default limit
+(10,000 lines per 30 s per service) would drop access log lines during a scanner burst.
+
 Things to know:
 
 - **Both logs end up in one stream.** Access log lines have `RequestHost`, `RouterName`
@@ -212,8 +221,8 @@ The `cache` bucket only grows. Every CI run (argunix) and every
 `just nix-build-cache*` pushes to it, and nothing removes old paths.
 
 Garage (v2.6 here) supports S3 bucket lifecycle rules for expiring objects by age, and
-for aborting incomplete multipart uploads. Proposed: **expire objects 30 days after
-upload**, and abort incomplete multipart uploads after 1 day.
+for aborting incomplete multipart uploads. Chosen: **expire objects 90 days after
+upload** (`cacheDays`; lower it if the cache's storage becomes an issue), and abort incomplete multipart uploads after 1 day.
 
 Set it the same way as the existing `garage-website` unit: an idempotent oneshot after
 `compose-garage.service`. Lifecycle configuration is only reachable through the S3 API,
@@ -459,8 +468,9 @@ Each step is independent and can be reverted. Ordered by space at stake, then by
 4. **Torrents**: see the [streaming stack overhaul](streaming-overhaul.md), phases 0 and 2.
    *Deferred 2026-12-11: it is part of that plan's rework.*
 5. **Garage lifecycle.** A new oneshot unit. *2026-12-11: `garage-lifecycle` in
-   `compose/garage/default.nix` (30 days); deploy pending.*
-6. **Ingress Traefik logs to journald.**
+   `compose/garage/default.nix` (90 days).*
+6. **Ingress Traefik logs to journald.** *2026-12-11: in `nix/modules/nixos/traefik.nix`;
+   deploy, then deleting `/var/log/traefik`, pending.*
 7. **Prometheus size cap** (200 GB safety net).
 8. Once Backrest has 6 months of history (2027-05-23): **forget the remaining autorestic
    snapshots.**
@@ -470,6 +480,4 @@ Each step is independent and can be reverted. Ordered by space at stake, then by
 
 - Loki: 90 days for everything, or shorter for the chatty streams (ingress access log,
   container logs) and longer for the rest?
-- Garage: 30 days to start (`cacheDays`). Lengthen it if purplehaze or gaming, which
-  may go weeks between switches, keep rebuilding what CI already built.
 - Synapse: 90 days for remote media, or as short as Sharkey's month?

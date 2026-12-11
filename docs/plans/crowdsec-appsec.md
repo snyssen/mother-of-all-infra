@@ -41,7 +41,7 @@ Put CrowdSec's AppSec (the WAF: CVE virtual patches plus generic rules) in front
 - [x] ingress's Traefik metrics deployed (`traefik.metrics` + `grafana-alloy.traefikMetrics`):
       `traefik_router_requests_total{instance="ingress"}` returns data.
 - [x] Loki on Traefik's network deployed on apps-01, so ingress's logs (including
-      `/var/log/traefik/access.log` via `varlogs`) reach Loki:
+      the access log, via the journal since 2026-12-11) reach Loki:
       `{host="ingress"}` returns data.
 - [x] Measure the tailnet path ingress → apps-01 once, on ingress:
       `tailscale ping --until-direct=false -c 20 apps-01` (without `--until-direct=false`
@@ -295,7 +295,7 @@ http:
 1. apps-01 first (key, listener, simulation, whitelist, route), then confirm
    `curl -s -o /dev/null -w '%{http_code}\n' https://appsec.snyssen.be/` **from ingress**
    returns 401 (no key) and from anywhere else 403 (allowlist).
-2. Then ingress. Confirm in Traefik's log (`/var/log/traefik/traefik.log`) that the
+2. Then ingress. Confirm in Traefik's log (`journalctl -u traefik`) that the
    plugin loaded, and that `cs_appsec_reqs_total{appsec_engine="0.0.0.0:7423/"}` starts
    counting at roughly ingress's request rate.
 
@@ -333,8 +333,8 @@ The CrowdSec web UI (`crowdsec-ui.snyssen.be`) shows the same alerts with filter
 For each alert, classify it:
 
 1. Find the request in ingress's access log, to see the route and status:
-   `{host="ingress"} |= "<source ip>" |= "<path>"` (Loki; the access log comes in through
-   the `varlogs` collector).
+   `{host="ingress", unit="traefik.service"} |= "<source ip>" |= "<path>"` (Loki; the
+   access log is JSON in Traefik's journal, so `| json` gives its fields).
 2. **Attack** — a scanner, a known exploit path, an IP with other CrowdSec alerts.
    Nothing to do; that is the point.
 3. **False positive** — a real user or client (the matrix client, Nextcloud sync,

@@ -339,13 +339,9 @@ in
         extraFlags = [ "--disable-reporting" ];
       };
 
-      # Traefik group: read access to its log files. The `docker` group used to be
-      # added here for cadvisorMetrics, whose embedded exporter needed
-      # /var/run/docker.sock; that exporter is gone (see alloy_cadvisorMetrics above),
-      # so Alloy needs no access to Docker at all any more.
-      systemd.services.alloy.serviceConfig = lib.mkIf config.services.traefik.enable {
-        SupplementaryGroups = [ "traefik" ];
-      };
+      # No supplementary groups. Alloy needed `traefik` to read Traefik's log files,
+      # which went to the journal on 2026-12-11. It needed `docker` for cadvisorMetrics,
+      # whose exporter is gone (see alloy_cadvisorMetrics above).
 
       # Make Docker attach the two compose labels to every journal entry, which is what
       # the containerlog relabel rules above turn into compose_project/compose_service.

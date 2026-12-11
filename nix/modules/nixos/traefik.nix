@@ -86,13 +86,15 @@ in
       systemd.services.traefik.environment = lib.mkIf (cfg.letsencrypt.challengeType == "dns") {
         DYNU_API_KEY_FILE = cfg.letsencrypt.dnsChallenge.apiKeyPath;
       };
-      # Ensures that /var/log/traefik exists and that traefik user can write to it
-      systemd.services.traefik.serviceConfig = {
-        LogsDirectory = "traefik";
-        LogsDirectoryMode = "0750";
-        # Keep logs readable by the traefik group so collectors can read them
-        UMask = "0027";
-      };
+      # Both logs go to stdout, so to the journal: journald's size cap is their
+      # retention, and Alloy's journald collector ships them on to Loki as
+      # {unit="traefik.service"} (docs/plans/retention.md, "Ingress Traefik logs"). They
+      # used to be files under /var/log/traefik, which nothing rotated.
+      #
+      # No rate limit: journald's default (10,000 lines per 30 s per service) would drop
+      # access log lines exactly when a scanner hammers the host, which is when they
+      # matter.
+      systemd.services.traefik.serviceConfig.LogRateLimitIntervalSec = 0;
 
       services.traefik = {
         enable = true;
@@ -168,13 +170,11 @@ in
               5
             ];
           };
-          accesslog = {
-            filePath = "/var/log/traefik/access.log";
-            # format = "json";
-          };
+          # JSON for both: they share one stream, and `| json` tells them apart (access
+          # lines have RouterName, Traefik's own lines level/msg).
+          accesslog.format = "json";
           log = {
             level = "INFO";
-            filePath = "/var/log/traefik/traefik.log";
             format = "json";
           };
         };
