@@ -7,6 +7,20 @@
 let
   composeFile = "${./.}/docker-compose.yaml";
 
+  # The Servarr apps whose API key is pinned from sops rather than generated into their
+  # config.xml. Each reads <APP>__AUTH__APIKEY over config.xml (checked on the pinned
+  # images, 2026-12-11), so the key is the same on every start and known to Nix, for
+  # anything templated from it (Configarr, decluttarr, qbit_manage, exporters). The
+  # values are the keys the apps had generated themselves, so the apps that hold them
+  # in their own settings (Prowlarr, Bazarr, Lidify, Lidatube) keep working.
+  # Bazarr isn't here: it has no such variable, and nothing needs its key.
+  arrApps = [
+    "sonarr"
+    "radarr"
+    "lidarr"
+    "prowlarr"
+  ];
+
   # Transmission's settings.json, installed like sabnzbd.ini (see
   # streaming-download-clients-config below). Only what differs from Transmission's
   # defaults: it fills in the rest, and writes the full file back on shutdown.
@@ -113,7 +127,10 @@ in
     "compose-stacks/streaming/usenet/nzb_key" = {
       sopsFile = ../../data/streaming.yaml;
     };
-  };
+  }
+  // lib.genAttrs (map (app: "compose-stacks/streaming/${app}/api_key") arrApps) (_: {
+    sopsFile = ../../data/streaming.yaml;
+  });
 
   # All six values (plus the Postgres passwords and smtp/* referenced below) are
   # carried over unchanged from the legacy Ansible Vault rather than rotated — same
@@ -159,6 +176,12 @@ in
     }
 
     POSTGRES_PASSWORD=${config.sops.placeholder."compose-stacks/databases/postgres/passwords/audiomuse"}
+
+    ${lib.concatMapStrings (app: ''
+      ${lib.toUpper app}__AUTH__APIKEY=${
+        config.sops.placeholder."compose-stacks/streaming/${app}/api_key"
+      }
+    '') arrApps}
   '';
 
   sops.templates."sabnzbd.ini".content = import ./sabnzbd-config.nix { inherit config; };

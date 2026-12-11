@@ -347,6 +347,16 @@ never happen.
 Pin each \*arr app's API key through env vars, with the current keys moved into
 `nix/hosts/apps-01/data/streaming.yaml`, so they don't change. Nothing else changes.
 
+*Done 2026-12-11*: deployed and checked. Each app's variable, `config.xml` and sops
+secret hold the same key, its API answers with it, Prowlarr's three app links test
+valid, and Bazarr, Lidify and Lidatube hold the same keys, with no errors. Sonarr, Radarr, Lidarr and Prowlarr get
+`<APP>__AUTH__APIKEY` from the stack's env file (`arrApps` in
+`compose/streaming/default.nix`). The four pinned images were tested locally first:
+the variable's key gets a 200, any other key a 401. The values are the keys from each
+app's `config.xml`, copied into `compose-stacks/streaming/<app>/api_key` without being
+printed, so nothing that already holds one needs changing. Bazarr is left out: it has
+no such variable, and nothing needs its key.
+
 ### Phase 2: qBittorrent and the torrent lifecycle
 
 1. **Switch the client**, as described in the [switch section](#switch-to-qbittorrent):
