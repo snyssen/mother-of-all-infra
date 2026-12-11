@@ -197,8 +197,10 @@ Two checks:
   Do this **before** the [retention plan](retention.md#autorestic-snapshots) forgets
   the pre-cutover snapshots.
 - **Scan the music library once**: `flac -t` for FLAC, and a full decode
-  (`ffmpeg -v error -i <file> -f null -`) for everything else. Either reports a file that
-  ends early. This is also the reference list to test checkrr against.
+  (`ffmpeg -v error -i <file> -f null -`) for everything else, comparing the duration
+  decoded with the one in the header. Decoder errors alone are not enough: a truncated
+  MP3 decodes without a single error, and only the missing seconds give it away. This is
+  also the reference list to test checkrr against.
 
 ### Declarative \*arr configuration
 
@@ -242,8 +244,77 @@ never happen.
   link under the torrent directory were either never imported or were *copied*:
   `find /mnt/bulk/streaming/torrent -type f -links 1`. If imports copy, qbit_manage would
   tag every torrent `noHL` and delete it. Fix the layout before phase 2.
+
+  *Done 2026-12-11: hardlinks work.* `torrent/` and every `media/` folder are one btrfs
+  subvolume on hypervisor-01, and Lidarr has `copyUsingHardlinks` on. Of the 31 media
+  files under `torrent/`, the 15 of Gorillaz's *The Mountain* share their inode with the
+  library. The other 16 are the two torrents whose import failed, both still in Lidarr's
+  queue as `importFailed`: Digitalism's *I Love You, Dude* (album already imported
+  2026-04-14, so the library has an older, separate copy) and U2's *Days Of Ash EP*
+  (match 79.1 % against the 80 % threshold). None was copied. Two findings for phase 2
+  below: [failed imports](#phase-2-qbittorrent-and-the-torrent-lifecycle) and
+  [Lidarr's tag writing](#phase-2-qbittorrent-and-the-torrent-lifecycle).
 - **The truncated tracks**: the backup comparison and the library scan
   [above](#library-integrity).
+
+  *Backup comparison done 2026-12-11: the cutover copy truncated nothing.* Compared
+  against the last pre-cutover snapshot (`0b28883c`, 2026-11-09 18:41, the evening before
+  the copy) by file size, from `restic ls`, no restore needed:
+  - 60,765 files then, 60,795 now;
+  - 908 larger and 366 smaller, all of the smaller ones MP3s. None lost more than 6 %
+    or about 400 KB: the size of tags and embedded art, which Lidarr rewrites and scrubs
+    (`writeAudioTags: sync`, `scrubAudioTags: true`);
+  - 2 gone (two `music_vi` themes) and 32 new.
+
+  A track cut short today was already cut short in the backup, so restoring won't fix
+  it: re-download it through Lidarr.
+
+  *Library scan done 2026-12-11: about 1,500 damaged files, most of them from one
+  likely cause, which is still active.* Every one of the 38,497 audio files under
+  `music/` and `music_vi/` was decoded on hypervisor-01 (1 h 25 min). The results are in
+  `/root/music-scan.tsv` there: verdict, header duration, decoded duration, error
+  count, path.
+  - **36,933 ok.**
+  - **673 short**: more than 2 s missing, in 113 album folders. Most of them are whole
+    albums missing a few seconds per track, cut in the middle of the last frame. One
+    example: Aphex Twin's *26 Mixes for Cash*, CD 1 track 1, stops at 450.1 s of 454.7.
+    Others include Depeche Mode's *Black Celebration* (22 tracks), Pendulum, Caravan
+    Palace and Kygo. Another 88 FLACs are cut by less than 2 s (verdict `errors`), very
+    likely the same damage.
+  - **83 unreadable**, 73 of them with a September 2023 mtime. They are filled with
+    zeros, wholly or mostly: Beck's *One Foot in the Grave* and Tears for Fears'
+    *Everybody Loves a Happy Ending*, among others. That was a one-off event on the
+    legacy box. Of the 145 files whose mtime is in that month, 135 are damaged.
+  - **~700 MP3s with one or two decoder errors** ("invalid new backstep", a single
+    "Header missing"): encoder noise at the start or end of the stream, harmless.
+
+  None of this is recent bitrot. Every damaged file has the same size in the oldest
+  music snapshot (`60cd6cc2`, 2026-07-31) as at the cutover, apart from tag rewrites.
+
+  **The likely cause of the short tracks: Lidarr's tag writing on hardlinked files
+  that Transmission is still seeding.** The evidence:
+  - Transmission handled 126 of the 341 grabs in Lidarr's history, but 41 of the 52
+    grabs behind albums with short tracks. Of the albums Lidarr downloaded, 17 % have
+    short tracks; of the rest, 2 %.
+  - Every short FLAC sampled carries an embedded picture. The audio it lost is never
+    smaller than its metadata block: from 0.99 to 4.2 times its size.
+  - The cut falls at the end of the file, mid-frame, as an `ftruncate` would leave it.
+
+  The mechanism, which fits but has not been reproduced: Lidarr writes tags and art in
+  place on the one inode, so the file grows. When Transmission next rechecks or resumes
+  the torrent, it finds a file longer than the torrent says and truncates it back to the
+  original length. That drops as many bytes of audio from the end as the tags added.
+  Repeated retags (76k `trackFileRetagged` events since 2024-04) would explain losses
+  larger than the metadata. The torrents involved are gone, so their original sizes
+  can't be checked. Short files still turn up with October and November 2026 mtimes, so
+  this is still going on (see [Lidarr's tag writing](#phase-2-qbittorrent-and-the-torrent-lifecycle)).
+
+  Fix: re-download the damaged albums through Lidarr, but only once tag writing and
+  seeding no longer share an inode. Otherwise the new copies are cut too. Decided: Lidarr
+  copies instead of hardlinking ([phase 2](#phase-2-qbittorrent-and-the-torrent-lifecycle)).
+  The only music torrent still sharing its inode is Gorillaz's *The Mountain* (15
+  files, all `ok` in the scan). Remove that torrent, with its data, from Transmission:
+  the library keeps the inode through its own link.
 
 ### Phase 1: API keys from sops
 
@@ -287,6 +358,32 @@ Things to know:
   latter fits the policy.
 - If an \*arr app's recycle bin is set, deleted media keeps its link until the bin is
   emptied. Together with qbit_manage's own bin, that's two grace periods.
+- **A failed import looks exactly like deleted media**: no hardlink, so `noHL`. Phase 0
+  found two such torrents, one of them (U2's EP) a download still wanted, waiting for a
+  manual import. The `noHL` share limit needs a minimum seeding time long enough to
+  notice and fix failed imports, and decluttarr's failed-import job must not remove
+  these either.
+- **Lidarr rewrites the tags of hardlinked files, and so the torrent's data.** Its
+  tag writing is `sync` with scrubbing on: it writes tags at import and again whenever
+  its metadata changes, in place, on the one inode both the library and the torrent
+  point to. Phase 0 saw it at the Gorillaz import (`trackFileRetagged` events between
+  15:37:08 and 15:37:28Z, the same seconds as the torrent files' last modification). A
+  retagged torrent no longer matches its piece hashes: peers reject what it uploads,
+  which private trackers can penalise, and a recheck in qBittorrent would mark it
+  incomplete and download the original bytes back over the library's tags. The library
+  scan in phase 0 points to worse with Transmission: a torrent truncated back to its
+  original size, which cuts the end off the audio. That is most likely where the short
+  tracks come from.
+
+  *Decided 2026-12-11: Lidarr keeps writing tags and stops hardlinking.* Lidarr is
+  there to keep the existing library tagged rather than to grow it, so its tags matter
+  more than seeding what it downloads. To be done now, in Lidarr's UI and before any
+  re-download: *Settings → Media Management → Use Hardlinks instead of Copy*: off
+  (`copyUsingHardlinks: false`). The setting is per app, so Sonarr and Radarr keep
+  their hardlinks. A music torrent then seeds its own untouched copy, briefly: with no
+  link, qbit_manage tags it `noHL`, and the `noHL` share limit removes it after its
+  minimum seeding time. That minimum is all the seeding music gets, and the copy
+  costs the album's size twice only for that long.
 
 ### Phase 3: checkrr, report-only
 
