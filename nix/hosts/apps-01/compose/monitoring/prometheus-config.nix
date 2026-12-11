@@ -14,6 +14,16 @@ in
     scrape_interval: 15s
     evaluation_interval: 30s
 
+  # A year of history is the policy, expected around 100–120 GB. The size cap is only a
+  # safety net (docs/plans/retention.md, "Prometheus size cap"): if a cardinality
+  # explosion bloats the TSDB, the oldest blocks go first instead of the disk filling
+  # up. Both used to be --storage.tsdb.retention.* flags, which Prometheus 3 deprecated.
+  storage:
+    tsdb:
+      retention:
+        time: 1y
+        size: 200GB
+
   scrape_configs:
     - job_name: "prometheus"
       static_configs:

@@ -10,7 +10,8 @@ services:
       - "--storage.tsdb.path=/prometheus"
       - "--web.console.libraries=/usr/share/prometheus/console_libraries"
       - "--web.console.templates=/usr/share/prometheus/consoles"
-      - "--storage.tsdb.retention.time=1y"
+      # Retention (time and size) is set in the config file (prometheus-config.nix):
+      # Prometheus 3 deprecated the --storage.tsdb.retention.* flags.
       - "--web.enable-remote-write-receiver"
     volumes:
       # Rendered by sops (prometheus-config.nix): some scrape jobs carry secrets.

@@ -1,6 +1,6 @@
 # Data retention — plan
 
-Status: **Inventory done 2026-12-10. Steps 1–3 and 5 done, step 4 deferred, step 6 in progress (2026-12-11).**
+Status: **Inventory done 2026-12-10. Steps 1–3 and 5 done, step 4 deferred, steps 6 and 7 ready to deploy on apps-01 (2026-12-11).**
 
 ## Goal
 
@@ -37,7 +37,7 @@ section below.
 
 | Store | Where | Policy | Defined in | Action |
 |---|---|---|---|---|
-| Prometheus TSDB | apps-01 `/var/lib/app-data/monitoring/prometheus` | 1 year, by time only. 7.8 GB for its first ~30 days; about 100–120 GB once a full year is kept. | `compose/monitoring/docker-compose.yaml` | [Add a size cap](#prometheus-size-cap) |
+| Prometheus TSDB | apps-01 `/var/lib/app-data/monitoring/prometheus` | 1 year, by time only. 7.8 GB for its first ~30 days; about 100–120 GB once a full year is kept. | `compose/monitoring/docker-compose.yaml` (since step 7: `prometheus-config.nix`) | [Add a size cap](#prometheus-size-cap) |
 | Frigate recordings | `/mnt/bulk` (Frigate media) | Motion 3 d, detections 14 d, alerts 30 d, snapshots 30 d. Also deletes the oldest footage when the pool is nearly full. | `compose/frigate/frigate-config.nix` | None |
 | Backrest, on-site and B2 | both restic repos | 14 daily, 4 weekly, 6 monthly, 1 yearly. Prune weekly on-site, monthly on B2. | `nix/hosts/apps-01/backrest.nix` | [Drop the yearly snapshot](#backups-drop-the-yearly-snapshot) |
 | B2 hidden files | bucket `snyssen-be-autorestic` | Deleted 30 days after hiding. The key cannot delete, so this is the only real deletion. | Bucket lifecycle rule, set by hand at creation (see `docs/operations/backups.md`, appendix) | [Bring under Terraform](#b2-bucket-under-terraform) |
@@ -138,16 +138,20 @@ Notes:
 
 ### Prometheus size cap
 
-Keep `--storage.tsdb.retention.time=1y`. A year is enough history, and it fits on disk.
+Keep a retention time of `1y`. A year is enough history, and it fits on disk.
 
 Measured 2026-12-10: the oldest sample is ~30 days old (the stack started collecting
 during the migration), and the TSDB has grown by 1.6–2.3 GB a week, rising slightly as
 scrape jobs were added. That projects to **roughly 100–120 GB for a full year**.
 
-Add `--storage.tsdb.retention.size=200GB` as a safety net, not as the retention policy.
+Add a retention size of `200GB` as a safety net, not as the retention policy.
 It stays out of the way at the expected size. If a cardinality explosion fills the TSDB,
 Prometheus deletes the oldest blocks first, instead of the disk filling up. Check the
 growth again once the year is full, and raise the cap if it gets close.
+
+Both go in the config file's `storage.tsdb.retention` block (`prometheus-config.nix`),
+not in flags: Prometheus 3 deprecated `--storage.tsdb.retention.time` and `.size`, so
+the existing time flag moved there too.
 
 Downsampling was considered and rejected. Prometheus can't do it on its own, and every
 option (Thanos, a second Prometheus fed by recording rules) adds moving parts to save
@@ -476,9 +480,13 @@ Each step is independent and can be reverted. Ordered by space at stake, then by
 5. **Garage lifecycle.** A new oneshot unit. *2026-12-11: `garage-lifecycle` in
    `compose/garage/default.nix` (90 days).*
 6. **Ingress Traefik logs to journald.** *2026-12-11: in `nix/modules/nixos/traefik.nix`,
-   plus CrowdSec's `acquis.d/traefik-ingress.yaml`; deploy (ingress first, then apps-01),
-   then deleting `/var/log/traefik`, pending.*
-7. **Prometheus size cap** (200 GB safety net).
+   plus CrowdSec's `acquis.d/traefik-ingress.yaml`. ingress deployed and the acquisition
+   filter checked against the JSON lines; the apps-01 deploy and deleting
+   `/var/log/traefik` are pending.*
+7. **Prometheus size cap** (200 GB safety net). *2026-12-11: in
+   `compose/monitoring/prometheus-config.nix`, with the time limit, both moved
+   out of the deprecated flags. At the time the TSDB was 8.4 GB, on a
+   1.07 TB root filesystem with 695 GB free.*
 8. Once Backrest has 6 months of history (2027-05-23): **forget the remaining autorestic
    snapshots.**
 9. Optional: B2 bucket into Terraform; pinning the app defaults listed above.
