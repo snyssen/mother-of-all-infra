@@ -70,7 +70,7 @@ selected by. Every plan runs daily at 00:30 into the on-site repository, and its
 `<plan>-offsite` twin at 03:30 into B2, so a night's on-site backups get the disks
 first. A Backrest plan targets a single repository, hence two plans per location rather
 than one plan and a copy. Every plan keeps the same depth (daily 14 / weekly 4 /
-monthly 6 / yearly 1). See `nix/hosts/apps-01/backrest.nix` for the current list.
+monthly 6: about 6 months). See `nix/hosts/apps-01/backrest.nix` for the current list.
 
 On-site only, for their size: `movies` and `tv` (~10 TB), `media-extra` (podcasts,
 books) and `peertube-data`.

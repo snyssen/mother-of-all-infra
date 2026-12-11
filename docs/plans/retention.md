@@ -1,6 +1,6 @@
 # Data retention — plan
 
-Status: **Inventory done 2026-12-10; nothing changed yet.**
+Status: **Inventory done 2026-12-10. Step 1 in progress (2026-12-11).**
 
 ## Goal
 
@@ -370,6 +370,8 @@ Each step is independent and can be reverted. Ordered by space at stake, then by
 
 1. **Drop the yearly snapshot** and **forget autorestic snapshots older than 6 months.**
    Both cut the B2 bill. The first is one line; the second is a command run by hand.
+   *2026-12-11: yearly snapshot dropped in `backrest.nix` (with the comments and
+   `backups.md`); deploy and the by-hand forget pending.*
 2. **Loki retention.** Config only, in one file.
 3. **Synapse remote media.** Config only, and it also shrinks the backups.
 4. **Torrents**: see the [streaming stack overhaul](streaming-overhaul.md), phases 0 and 2.

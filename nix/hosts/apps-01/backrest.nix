@@ -5,10 +5,11 @@
   ...
 }:
 let
-  # Every plan backs up daily and keeps the same depth, matching the legacy autorestic
-  # config (daily at 00:30; keep-daily 14 / weekly 4 / monthly 6 / yearly 1), so
-  # retention behaviour doesn't silently change at cutover. The off-site copies run
-  # three hours later, so a night's on-site backups get the disks first.
+  # Every plan backs up daily at 00:30 and keeps the same depth: daily 14 / weekly 4 /
+  # monthly 6, about 6 months of history. The legacy autorestic config also kept one
+  # yearly snapshot; it was dropped to bound how long deleted data (media above all)
+  # stays in the backups (docs/plans/retention.md). The off-site copies run three
+  # hours later, so a night's on-site backups get the disks first.
   #
   # These two objects are passed through to Backrest's config.json verbatim — the
   # module types them as free-form, so a misspelled field is accepted here and only
@@ -24,7 +25,6 @@ let
     daily = 14;
     weekly = 4;
     monthly = 6;
-    yearly = 1;
   };
 
   # `offsite = false` keeps a plan on-site only, as prod did for movies and tv.

@@ -143,7 +143,7 @@ in
   # the exporter only ever adds, so a document deleted in the UI stays in the export
   # forever: the directory grows without bound and stops being the mirror of the
   # library it is supposed to be. Protection against a *wrong* deletion comes from the
-  # restic snapshots of this directory (daily 14 / weekly 4 / monthly 6 / yearly 1),
+  # restic snapshots of this directory (daily 14 / weekly 4 / monthly 6),
   # not from the export being append-only.
   #
   # The one case where the flag bites: run against an empty or not-yet-restored
