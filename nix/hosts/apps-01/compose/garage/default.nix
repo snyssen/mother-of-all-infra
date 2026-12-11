@@ -173,4 +173,78 @@ in
       '';
     };
   };
+
+  # Retention for the cache (docs/plans/retention.md, "Binary cache (Garage)"): objects
+  # expire `cacheDays` after upload, and incomplete multipart uploads are aborted after a
+  # day. Nothing else ever removes old paths. Expiry counts from upload, not last use:
+  # a path still in use expires too, and the next push re-uploads it.
+  #
+  # Lifecycle rules live in the bucket's metadata, which nothing backs up, so like
+  # website access they are set on every start of the stack (idempotent). Only the S3
+  # API sets them, not the `garage` CLI, so this goes through s3.<domain> with the
+  # default key, which owns the bucket. Garage applies the rules once a day, at
+  # midnight UTC.
+  systemd.services.garage-lifecycle =
+    let
+      cacheDays = 90;
+      lifecycle = pkgs.writeText "garage-cache-lifecycle.json" (
+        builtins.toJSON {
+          Rules = [
+            {
+              ID = "expire";
+              Status = "Enabled";
+              Filter.Prefix = "";
+              Expiration.Days = cacheDays;
+            }
+            {
+              ID = "abort-incomplete-uploads";
+              Status = "Enabled";
+              Filter.Prefix = "";
+              AbortIncompleteMultipartUpload.DaysAfterInitiation = 1;
+            }
+          ];
+        }
+      );
+      # Path-style requests: the routes only know s3.<domain>, not <bucket>.s3.<domain>.
+      awsConfig = pkgs.writeText "garage-aws-config" ''
+        [default]
+        region = home
+        s3 =
+          addressing_style = path
+      '';
+      key = name: config.sops.secrets."compose-stacks/garage/default_key/${name}".path;
+    in
+    {
+      description = "Set the lifecycle rules of Garage's cache bucket";
+      after = [ "compose-garage.service" ];
+      requires = [ "compose-garage.service" ];
+      partOf = [ "compose-garage.service" ];
+      wantedBy = [ "compose-garage.service" ];
+      restartTriggers = [ lifecycle ];
+      environment.AWS_CONFIG_FILE = awsConfig;
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = pkgs.writeShellScript "garage-lifecycle" ''
+          set -euo pipefail
+          # From the environment, so the key never shows in a process list.
+          AWS_ACCESS_KEY_ID="$(cat ${key "access_key_id"})"
+          AWS_SECRET_ACCESS_KEY="$(cat ${key "secret_key"})"
+          export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+          s3api() {
+            ${pkgs.awscli2}/bin/aws --endpoint-url https://s3.${config.domains.main} s3api "$@"
+          }
+          for _ in $(seq 1 30); do
+            if s3api put-bucket-lifecycle-configuration --bucket cache \
+              --lifecycle-configuration file://${lifecycle}; then
+              s3api get-bucket-lifecycle-configuration --bucket cache --output json
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "could not set the lifecycle rules of the cache bucket" >&2
+          exit 1
+        '';
+      };
+    };
 }

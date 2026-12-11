@@ -1,6 +1,6 @@
 # Data retention — plan
 
-Status: **Inventory done 2026-12-10. Steps 1 and 2 done, step 3 in progress (2026-12-11).**
+Status: **Inventory done 2026-12-10. Steps 1–3 done, step 4 deferred, step 5 in progress (2026-12-11).**
 
 ## Goal
 
@@ -451,14 +451,15 @@ Each step is independent and can be reverted. Ordered by space at stake, then by
    `crowdsec-alerts`). Nothing deleted yet: apps-01's Loki started empty at the cutover,
    so it holds less than 90 days and no v11 chunks.*
 3. **Synapse remote media.** Config only, and it also shrinks the backups.
-   *2026-12-11: `remote_media_lifetime: 90d` in `homeserver.yaml`; deploy pending. The
-   backup exclusion is not done.*
+   *Done 2026-12-11: `remote_media_lifetime: 90d` deployed. The backup exclusion is not
+   done.*
    Then **Discord media after 6 months**: a weekly cleanup through the admin API, see
-   [Synapse: bridged media](#synapse-bridged-media). *2026-12-11: deployed, dry run
-   checked; reworked per bridge (`compose/matrix/bridge-media-cleanup.nix`), first real
-   run pending.*
+   [Synapse: bridged media](#synapse-bridged-media). *Done 2026-12-11: deployed and
+   run (`compose/matrix/bridge-media-cleanup.nix`).*
 4. **Torrents**: see the [streaming stack overhaul](streaming-overhaul.md), phases 0 and 2.
-5. **Garage lifecycle.** A new oneshot unit.
+   *Deferred 2026-12-11: it is part of that plan's rework.*
+5. **Garage lifecycle.** A new oneshot unit. *2026-12-11: `garage-lifecycle` in
+   `compose/garage/default.nix` (30 days); deploy pending.*
 6. **Ingress Traefik logs to journald.**
 7. **Prometheus size cap** (200 GB safety net).
 8. Once Backrest has 6 months of history (2027-05-23): **forget the remaining autorestic
@@ -469,6 +470,6 @@ Each step is independent and can be reverted. Ordered by space at stake, then by
 
 - Loki: 90 days for everything, or shorter for the chatty streams (ingress access log,
   container logs) and longer for the rest?
-- Garage: 30 days, or tied to how often hosts are really rebuilt? purplehaze and gaming
-  may go weeks between switches.
+- Garage: 30 days to start (`cacheDays`). Lengthen it if purplehaze or gaming, which
+  may go weeks between switches, keep rebuilding what CI already built.
 - Synapse: 90 days for remote media, or as short as Sharkey's month?
