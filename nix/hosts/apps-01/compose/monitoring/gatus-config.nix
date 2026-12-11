@@ -204,6 +204,14 @@ let
       inherit token;
       heartbeat.interval = "768h";
     }
+    {
+      # Pushed by matrix-bridge-media-cleanup (compose/matrix) after each weekly run,
+      # success or not. 8 days, in hours.
+      name = "matrix bridge media cleanup";
+      group = "jobs";
+      inherit token;
+      heartbeat.interval = "192h";
+    }
   ]
   # One per Backrest plan, pushed by its hooks (backrest.nix), as prod's autorestic
   # pushed one per location. Daily backups; 26h is prod's 24h + 2h of leeway.

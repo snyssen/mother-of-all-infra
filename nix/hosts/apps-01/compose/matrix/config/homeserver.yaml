@@ -34,6 +34,12 @@ matrix_authentication_service:
   secret: "@MAS_SHARED_SECRET@"
 log_config: "/data/log.config"
 media_store_path: /data/media_store
+# Remote media is a cache of other servers' files, fetched again on demand; without a
+# lifetime it grows forever and is backed up off-site with the rest of media_store
+# (docs/plans/retention.md). Never set local_media_lifetime: the bridges upload every
+# bridged image as local media, so it would delete chat history.
+media_retention:
+  remote_media_lifetime: 90d
 registration_shared_secret: "@REGISTRATION_SHARED_SECRET@"
 report_stats: true
 serve_server_wellknown: true

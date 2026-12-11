@@ -1,6 +1,6 @@
 # Data retention — plan
 
-Status: **Inventory done 2026-12-10. Step 1 done, step 2 in progress (2026-12-11).**
+Status: **Inventory done 2026-12-10. Steps 1 and 2 done, step 3 in progress (2026-12-11).**
 
 ## Goal
 
@@ -263,6 +263,81 @@ history.
 Also optional: exclude `remote_content`/`remote_thumbnail` from the `matrix` plan, since
 Synapse fetches them again from the origin server on demand.
 
+### Synapse: bridged media
+
+Measured on apps-01 on 2026-12-11. History starts 2025-10-26.
+
+| | Size | Older than 6 months |
+|---|---|---|
+| `local_content` / `local_thumbnails` on disk | 11 GB / 3.4 GB | |
+| `remote_content` / `remote_thumbnail` on disk | 1.5 GB / 0.6 GB | |
+| Local media from Discord ghosts (`@discord_*`) | 4.6 GB, 15,733 files | 3.9 GB |
+| Signal ghosts | 3.9 GB | 1.8 GB |
+| Own uploads (`@snyssen`) | 1.6 GB | 0.9 GB |
+| WhatsApp, Meta, bridge bots, maubot | 0.25 GB together | |
+| Database `matrix` | 4.6 GB, of which `state_groups_state` 3.1 GB, `event_json` 0.5 GB | |
+
+Discord is the largest source of local media, and most of it is from the first months:
+only about 0.7 GB arrived in the last 6. Those bridged channels are public chatter, not
+personal history, so **Discord media gets a 6-month lifetime. The other bridges and own
+uploads keep theirs forever.**
+
+Synapse can't do this by itself: `local_media_lifetime` is server-wide (see above). The
+options considered:
+
+- **A scheduled cleanup (chosen).** A weekly timer selects the local media uploaded by
+  `@discord_*` users with `created_ts` older than 6 months, and deletes each through the
+  admin API (`DELETE /_synapse/admin/v1/media/<server>/<media_id>`), which removes the
+  files, the thumbnails and the database rows together. First run frees about 3.9 GB
+  plus thumbnails; after that it keeps Discord at roughly 6 months of media. Old Discord
+  messages then show a broken image instead of the attachment.
+- **The bridge's `direct_media`**, which stops copying new Discord media into Synapse.
+  It needs a public federation endpoint for the bridge, and at about 0.7 GB per
+  6 months it would save little once the cleanup runs. Rejected.
+- **Message retention** for the Discord rooms. The messages themselves are small
+  (`event_json` is 0.5 GB for every room), and purging events doesn't delete their media.
+  Rejected.
+
+Implementation: `compose/matrix/bridge-media-cleanup.nix`, a weekly timer
+(Mondays 04:30) reporting to Gatus as `jobs / matrix bridge media cleanup`. Each bridge
+has its own entry (`lifetimeDays`, `dryRun`); only Discord is in it. Dry run on
+2026-12-11: 13,107 files, 3,846 MB.
+
+- **Token**: a MAS compatibility token with Synapse admin rights, in sops as
+  `compose-stacks/matrix/synapse/media_cleanup_token`. Checked in MAS 1.31's source: it
+  is issued without an expiry, and nothing in `mas-config.yaml` expires idle sessions.
+  It shows as the device `MEDIA_CLEANUP` on the account; signing it out revokes it.
+  Synapse's MAS shared secret is no substitute: Synapse only accepts it on MAS's own
+  endpoints.
+- **Selection**, read from Postgres: local media uploaded by the bridge's ghost users
+  (`@discord_*`), created more than `lifetimeDays` ago, not quarantined or protected, and not used as an avatar anywhere
+  (the same four checks as Synapse's own `keep_profiles`), so ghosts keep their
+  profile pictures.
+- **Deletion** through the admin API, from inside the Synapse container to
+  `localhost:8008`, so the first run's thousands of calls skip Traefik and CrowdSec.
+- **`dryRun = true`** to start, per bridge: a run logs the count and size and deletes
+  nothing.
+
+**Other bridges, and our own media.** Adding a bridge is one entry, for example Signal
+at 2 years. The limit is the selection: it covers only the other side of a chat.
+- What we send from a bridged app arrives through double puppeting as our own user,
+  mixed with what we upload from Element.
+- Signal, WhatsApp and Meta rooms are encrypted (the bridges' `encryption.default`),
+  so the server can't tell which room a file belongs to either.
+
+A bridge's cleanup therefore removes the other side's media and keeps ours.
+
+The only server-side lever on our own media is Synapse's `local_media_lifetime`. It is
+all or nothing: it covers *every* local file, bridged or not, by **last access**, not
+upload date, and keeps avatars. Used at all, it would have to be a long ceiling for
+everything (say 2 years without being opened), with the per-bridge entries for
+anything that should go sooner. Viewing an old image resets its clock. Undecided.
+
+Not retention, but noted: `state_groups_state` is two thirds of the database. That's
+Synapse's known state bloat, which the state compressor
+([synapse_auto_compressor](https://github.com/matrix-org/rust-synapse-compress-state))
+addresses. A separate change, if the database size starts to matter.
+
 ---
 
 ## Backups
@@ -372,9 +447,16 @@ Each step is independent and can be reverted. Ordered by space at stake, then by
    Both cut the B2 bill. The first is one line; the second is a command run by hand.
    *Done 2026-12-11: yearly snapshot dropped and deployed; autorestic snapshots older
    than 6 months forgotten on both sides.*
-2. **Loki retention.** Config only, in one file. *2026-12-11: in `loki-config.yaml`
-   (90 days, 365 for `crowdsec-alerts`); deploy, then the v11 chunk cleanup, pending.*
+2. **Loki retention.** Config only, in one file. *Done 2026-12-11 (90 days, 365 for
+   `crowdsec-alerts`). Nothing deleted yet: apps-01's Loki started empty at the cutover,
+   so it holds less than 90 days and no v11 chunks.*
 3. **Synapse remote media.** Config only, and it also shrinks the backups.
+   *2026-12-11: `remote_media_lifetime: 90d` in `homeserver.yaml`; deploy pending. The
+   backup exclusion is not done.*
+   Then **Discord media after 6 months**: a weekly cleanup through the admin API, see
+   [Synapse: bridged media](#synapse-bridged-media). *2026-12-11: deployed, dry run
+   checked; reworked per bridge (`compose/matrix/bridge-media-cleanup.nix`), first real
+   run pending.*
 4. **Torrents**: see the [streaming stack overhaul](streaming-overhaul.md), phases 0 and 2.
 5. **Garage lifecycle.** A new oneshot unit.
 6. **Ingress Traefik logs to journald.**

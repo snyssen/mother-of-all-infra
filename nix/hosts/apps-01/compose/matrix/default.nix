@@ -185,6 +185,8 @@ let
   ) masKeys;
 in
 {
+  imports = [ ./bridge-media-cleanup.nix ];
+
   assertions = [
     {
       # The literal server name in ./config must be the one this stack declares.
