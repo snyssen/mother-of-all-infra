@@ -197,6 +197,12 @@ Things to know:
 - **Update the docs** that point at the files: `docs/plans/crowdsec-appsec.md` mentions
   `/var/log/traefik/access.log` and `traefik.log`, and the `{host="ingress"}` LogQL
   examples there.
+- **CrowdSec never read these files**, despite the AppSec work: its Traefik acquisition
+  is apps-01's container. With the access log now JSON in the journal,
+  `crowdsec/acquis.d/traefik-ingress.yaml` adds it, restricted to the requests ingress
+  answered itself (no `OriginStatus`), since apps-01 already logs everything ingress
+  forwards. That is about 69k requests a week, mostly 404s from scanners on hosts with
+  no router and AppSec's 403s.
 
 The fallback is a `services.logrotate.settings.traefik` entry: daily, `rotate 14`,
 `compress`, `copytruncate`. Traefik doesn't reopen its files on a signal unless sent
@@ -469,8 +475,9 @@ Each step is independent and can be reverted. Ordered by space at stake, then by
    *Deferred 2026-12-11: it is part of that plan's rework.*
 5. **Garage lifecycle.** A new oneshot unit. *2026-12-11: `garage-lifecycle` in
    `compose/garage/default.nix` (90 days).*
-6. **Ingress Traefik logs to journald.** *2026-12-11: in `nix/modules/nixos/traefik.nix`;
-   deploy, then deleting `/var/log/traefik`, pending.*
+6. **Ingress Traefik logs to journald.** *2026-12-11: in `nix/modules/nixos/traefik.nix`,
+   plus CrowdSec's `acquis.d/traefik-ingress.yaml`; deploy (ingress first, then apps-01),
+   then deleting `/var/log/traefik`, pending.*
 7. **Prometheus size cap** (200 GB safety net).
 8. Once Backrest has 6 months of history (2027-05-23): **forget the remaining autorestic
    snapshots.**

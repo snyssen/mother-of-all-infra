@@ -1,0 +1,17 @@
+# ingress's Traefik access log, only the requests ingress answered itself. Every public
+# request ingress forwards also goes through apps-01's Traefik, which logs it under the
+# client's own address (traefik.yaml). Counting those twice would halve every HTTP
+# scenario's threshold. What apps-01 never sees is what ingress stops: requests for a
+# host with no router (scanners on the bare IP; 404s, about 63k a week in early
+# December 2026) and AppSec blocks (403s, about 5.6k).
+#
+# The access log is JSON in Traefik's journal (nix/modules/nixos/traefik.nix), which
+# crowdsecurity/traefik-logs parses. The stream also carries Traefik's own log lines,
+# hence ClientHost, which only access lines have. A request that reached apps-01 has
+# its status in OriginStatus; one ingress answered has none, or 0.
+source: loki
+url: http://loki:3100
+query: |
+  {host="ingress", unit="traefik.service"} |= `"ClientHost"` !~ `"OriginStatus":[1-9]`
+labels:
+  type: traefik
