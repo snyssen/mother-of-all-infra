@@ -355,13 +355,12 @@ reverse is also true: removing the torrent with its data doesn't touch the libra
 So torrents need a retention policy of their own. The one chosen: **seed for as long as
 the media is in the library, and remove the torrent, with its data, once it isn't.** A
 torrent whose data is hardlinked into the library costs no extra space, so seeding it is
-free. Transmission therefore keeps no seed ratio or idle limit, and *Remove Completed*
-stays off in the \*arr apps.
+free. The torrent client therefore keeps no seed ratio or idle limit, and *Remove
+Completed* stays off in the \*arr apps.
 
-**Implementation moved to the [streaming stack overhaul](streaming-overhaul.md)**:
-qbit_manage after a switch to qBittorrent (recommended there), or Cleanuparr if
-Transmission stays. Both do exactly this. That plan also covers checking that the
-hardlinks really work first.
+**Implementation moved to the [streaming stack overhaul](streaming-overhaul.md)**: the
+client moves from Transmission to qBittorrent, and qbit_manage applies this policy. That
+plan also covers checking that the hardlinks really work first.
 
 ---
 

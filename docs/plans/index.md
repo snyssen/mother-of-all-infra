@@ -28,6 +28,6 @@ an obsolete banner.
   (logs, metrics, recordings, caches, backups), what already has a retention policy, and
   the policy to add where none exists. Inventory done.
 - **[Streaming stack overhaul](streaming-overhaul.md)** — torrents removed once their
-  media leaves the library, stuck-download cleanup, a likely switch to qBittorrent
-  (for qbit_manage and decluttarr), library integrity checks (checkrr), and declarative
-  \*arr configuration (Configarr). Tools evaluated.
+  media leaves the library, stuck-download cleanup, the switch to qBittorrent (for
+  qbit_manage and decluttarr), library integrity checks (checkrr), and declarative
+  \*arr configuration (Configarr). Tools evaluated, qBittorrent chosen.
