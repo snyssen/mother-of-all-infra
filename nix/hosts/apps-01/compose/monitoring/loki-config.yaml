@@ -32,6 +32,24 @@ schema_config:
         prefix: index_
         period: 24h
 
+# Retention (docs/plans/retention.md): without the compactor's retention, Loki never
+# deletes anything. Only the TSDB index (v13) is cleaned; chunks from the v11
+# boltdb-shipper period above must be deleted by hand.
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  retention_delete_delay: 2h
+  delete_request_store: filesystem
+
+limits_config:
+  retention_period: 90d
+  retention_stream:
+    # The CrowdSec dashboard's alert history; kept as long as CrowdSec's own 365-day
+    # statistics.
+    - selector: '{job="crowdsec-alerts"}'
+      priority: 1
+      period: 365d
+
 query_scheduler:
   # the TSDB index dispatches many more, but each individually smaller, requests.
   # We increase the pending request queue sizes to compensate.
