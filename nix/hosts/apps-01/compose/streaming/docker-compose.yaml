@@ -49,7 +49,7 @@ services:
   # before every start by streaming-download-clients-config (default.nix); gluetun
   # sets its listening port (qbittorrent-port.sh).
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:5.3.1@sha256:d8a89f6696f87d5c8490cdea6c18ce997841dd86444920c17989eb4faddd345a
+    image: lscr.io/linuxserver/qbittorrent:20.04.1@sha256:fc98c8af048936d0070dc5e5992feab08664f8a61a860d91be02f782f8721485
     restart: unless-stopped
     network_mode: service:vpn
     environment:
