@@ -17,9 +17,10 @@ an obsolete banner.
 - **[Backup server on NixOS](backup-server-nixos.md)** — moving the backup server off
   Ansible onto NixOS with btrfs, a monthly scrub and REST server auth (issue #52); starts
   the on-site backups from scratch unless a new disk is bought. Not started.
-- **[Backrest declarative config](backrest-declarative-config.md)** — moving apps-01's
-  Backrest to 1.15's read-only external config, with secrets referenced by file and
-  reloads instead of restarts. Waiting for 1.15.0 to reach nixpkgs.
+- **[NixOS 26.11 and Backrest 1.15](nixos-26.11-backrest-1.15.md)** — moving the flake
+  from NixOS 26.05 to 26.11, and with it apps-01's Backrest to 1.15's read-only external
+  config, with secrets referenced by file and reloads instead of restarts. Waiting for
+  Backrest 1.15 to reach `nixos-26.11`.
 - **[UniFi gateway and IoT VLAN](unifi-gateway.md)** — replacing the Proximus b-box with
   a UniFi Cloud Gateway (UCG-Max), retiring the self-hosted controller, an IoT VLAN
   reachable only from Home Assistant, and egress visibility and control. Hardware not
