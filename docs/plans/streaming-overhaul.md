@@ -3,8 +3,8 @@
 Status: **Tools evaluated 2026-12-10. Decided 2026-12-11: switch to qBittorrent, with
 qbit_manage and decluttarr, and no integrity tool. Phase 0 done: Lidarr no longer
 hardlinks music, the rest is unchanged. Phase 1 done. Phase 2 under way (2026-12-12):
-qBittorrent live, decluttarr in test mode, qbit_manage without deletes; Configarr
-(phase 3) brought forward for the download clients.** Grew out of the
+qBittorrent live, decluttarr in test mode, qbit_manage without deletes. Phase 3
+(Configarr) done 2026-12-12.** Grew out of the
 [data retention plan](retention.md#torrents), which hands its torrent policy over to
 this one.
 
@@ -434,8 +434,12 @@ no such variable, and nothing needs its key.
      doesn't drift.
    - **Not available in v2.2.0:** `min_days_stalled`, which is on `main`. Until a
      release has it, a stalled torrent goes after 3 strikes, and a restart resets them.
-   - **Next:** a few days in test mode, reading what it would remove in the journal,
-     then `decluttarrTestRun = false`.
+   - **Next:** a few days in test mode, reading what it would remove, then
+     `decluttarrTestRun = false`. Its output is in Loki, which keeps it across
+     restarts: `{job="containerlogs", compose_service="decluttarr"} |= "flagged"`. A
+     strike line ends with `-> too many` once the download would be removed. Through
+     2026-12-12 it flagged only the two test downloads: the stalled episode would have
+     gone after its third strike, and nothing else was flagged.
 3. **qbit_manage**, for the torrent's life after import.
 
    *Ready to deploy without deletes, 2026-12-12.*
@@ -587,7 +591,8 @@ images, with a throwaway ntfy:
   - Lidarr's tag writing;
   - Bazarr.
 
-**Rollout:**
+**Rollout** (steps 1 to 3 done 2026-12-12: every series and movie followed its profile,
+the five unused defaults were deleted, and ntfy replaced Email in all four apps):
 1. Add NZBFinder's API key to sops, then deploy with `configarrDryRun = true`, and read
    the dry run's diff in the journal.
 2. Before the real run, rename "Any" to `VO (WEB 2160p)` in Sonarr and Radarr, and "Any -
@@ -597,7 +602,14 @@ images, with a throwaway ntfy:
    while in use.
 3. Set `configarrDryRun = false`. Upgrades then start, as each title comes up in an RSS
    sync or a search.
-4. Later: a timer that reruns Configarr, so changes made in the UI get reverted.
+
+*Decided 2026-12-12:*
+- **No periodic run.** Configarr reruns whenever its config changes or the streaming
+  stack restarts, which most deploys touching the stack do. A change made in a UI lasts
+  until then.
+- **No library-wide upgrade searches.** Upgrades come only as releases turn up in RSS
+  syncs or in searches made by hand, so the existing library moves to 4K slowly, if at
+  all.
 
 ### Phase 4 (optional): Exportarr
 
