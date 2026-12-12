@@ -48,6 +48,10 @@ let
     # TRaSH Guides layout (https://trash-guides.info/File-and-Folder-Structure/): the
     # *arr apps mount the same /data, and each category has its directory below this.
     Session\DefaultSavePath=/data/torrent
+    # Automatic torrent management for every new torrent: without it, qBittorrent saves
+    # to the default path above and ignores the category's (categories.json), which is
+    # how the first downloads after the switch landed in /data/torrent itself.
+    Session\DisableAutoTMMByDefault=false
     # libtorrent 2 maps files into memory by default, which has a history of trouble
     # on network filesystems, and /data/torrent is NFS.
     Session\DiskIOType=Posix
