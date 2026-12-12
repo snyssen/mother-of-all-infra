@@ -2,7 +2,7 @@
 # unchanged and is Renovate's to bump.
 services:
   personal-website:
-    image: ghcr.io/snyssen/personal-website:2.12.7@sha256:fc6b6370eb28fed1e8ea10f753eed92b3e2b75dda8554df26e22332ff8f546ef
+    image: ghcr.io/snyssen/personal-website:2.12.8@sha256:6b5a4d5252688f581fb9c2f8d9cb96c5b2953833d72b17c7715bb69ae4b02a1f
     restart: unless-stopped
     networks:
       - web
