@@ -172,7 +172,7 @@ services:
       - vpn
 
   lidatube:
-    image: thewicklowwolf/lidatube:0.2.61@sha256:dde98f4bf338ccfc02e3326179895c56b8906d3627fe5e6b32b52bb899b5c634
+    image: thewicklowwolf/lidatube:0.2.62@sha256:b4bf129c4672dd06326cf2f3ab24a3aa8637390a8c812ebba0571f067bcd9abc
     restart: unless-stopped
     environment:
       - PUID=33
@@ -185,7 +185,7 @@ services:
       - web
 
   lidify:
-    image: thewicklowwolf/lidify:0.2.11@sha256:3e99fa32bd5f4462e61d07ac949ca3443931f4a62a3cfcf443ec804814a2cd76
+    image: thewicklowwolf/lidify:0.2.13@sha256:b8a2d9239583fd25c6c56581c6280e5376c9f5a4dc0b884c7fd180127af8ea65
     restart: unless-stopped
     environment:
       - PUID=33
@@ -256,7 +256,7 @@ services:
       - audiomuse_redis_data:/data
 
   audiomuse_web:
-    image: ghcr.io/neptunehub/audiomuse-ai:3.8.0@sha256:7e75b8b3586bcd460da9028534ce8e8111f9591d5669961d0044596b64cb1547
+    image: ghcr.io/neptunehub/audiomuse-ai:3.8.1@sha256:73f00c8dab651f6246fb13179d703d36184bb7ca9e404ec29da4b9417644f4f5
     restart: unless-stopped
     networks:
       - web
@@ -278,7 +278,7 @@ services:
       - audiomuse_redis
 
   audiomuse_worker:
-    image: ghcr.io/neptunehub/audiomuse-ai:3.8.0@sha256:7e75b8b3586bcd460da9028534ce8e8111f9591d5669961d0044596b64cb1547
+    image: ghcr.io/neptunehub/audiomuse-ai:3.8.1@sha256:73f00c8dab651f6246fb13179d703d36184bb7ca9e404ec29da4b9417644f4f5
     restart: unless-stopped
     networks:
       - db

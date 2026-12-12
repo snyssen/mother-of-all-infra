@@ -2,7 +2,7 @@
 # unchanged and is Renovate's to bump.
 services:
   dashboard:
-    image: ghcr.io/snyssen/webb-launcher:3.0.14@sha256:a1b8736dec8650db041ec23f563318bd64e0d4d69d9e432fbf0c5b86e6ff898e
+    image: ghcr.io/snyssen/webb-launcher:3.0.15@sha256:3fb5f0b6e7ab28a94b362d92395e63e11f4c1c0e333285a3327f4c20575aa517
     restart: unless-stopped
     networks:
       - web
