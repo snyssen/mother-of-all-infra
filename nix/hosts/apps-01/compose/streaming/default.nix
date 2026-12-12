@@ -18,6 +18,9 @@ let
   # section of configarr-config.nix is being checked, then back to false.
   configarrDryRun = false;
 
+  # The same for decluttarr: true makes it only log what it would remove.
+  decluttarrTestRun = true;
+
   arrApps = [
     "sonarr"
     "radarr"
@@ -40,6 +43,10 @@ let
     # libtorrent 2 maps files into memory by default, which has a history of trouble
     # on network filesystems, and /data/torrent is NFS.
     Session\DiskIOType=Posix
+    # Files deselected in a torrent go to an .unwanted folder. decluttarr turns this on
+    # by itself on every start (for its remove_bad_files job), so it's set here too
+    # rather than drifting.
+    Session\UseUnwantedFolder=true
     # The tunnel only, from the start: until gluetun's up command runs, qBittorrent
     # has no interface to talk on rather than falling back to another one.
     Session\Interface=tun0
@@ -216,10 +223,15 @@ in
     '') arrApps}
 
     CONFIGARR_CONFIG_PATH=${config.sops.templates."configarr.yml".path}
+    DECLUTTARR_CONFIG_PATH=${config.sops.templates."decluttarr.yaml".path}
   '';
 
   sops.templates."sabnzbd.ini".content = import ./sabnzbd-config.nix { inherit config; };
   sops.templates."configarr.yml".content = import ./configarr-config.nix { inherit config; };
+  sops.templates."decluttarr.yaml".content = import ./decluttarr-config.nix {
+    inherit config;
+    testRun = decluttarrTestRun;
+  };
 
   # The download clients keep their settings in a file they rewrite on shutdown, in a
   # /config that also holds their state (queue, resume files), so the files can't be
@@ -568,6 +580,8 @@ in
       ../../data/common.yaml
       config.sops.templates."compose-streaming.env".content
       config.sops.templates."sabnzbd.ini".content
+      # decluttarr reads its config only at start.
+      config.sops.templates."decluttarr.yaml".content
       qbittorrentConf
       qbittorrentCategories
       ./qbittorrent-port.sh

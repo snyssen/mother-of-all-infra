@@ -406,6 +406,30 @@ no such variable, and nothing needs its key.
 2. **decluttarr** for the queue jobs (failed, stalled, missing metadata, slow), with its
    config rendered by sops. Leave its seeding-removal job **off**: qbit_manage owns the
    torrent lifecycle.
+
+   *Ready to deploy in test mode, 2026-12-12*, started without waiting out the week
+   after the switch.
+   - **Running:** v2.2.0 as the `decluttarr` service, long-running, in the vpn
+     namespace, so it reaches everything on localhost. Its config,
+     `decluttarr-config.nix`, is rendered by sops, and `decluttarrTestRun` in
+     `default.nix` sets `test_run`.
+   - **Jobs on**, every 10 minutes, 3 strikes (about 30 min):
+     - failed downloads, stalled, slow (below 100 KB/s), and missing metadata;
+     - failed imports, limited to upgrade rejections, dangerous files and invalid
+       video. A Lidarr import below its match threshold often only needs a manual
+       import, and removing it would delete the download.
+   - **Jobs off:** done-seeding, `detect_deletions` and orphans (qbit_manage owns the
+     torrent's life), and both search jobs (no library-wide re-downloads).
+   - **Tested locally** with a throwaway Sonarr and qBittorrent: it connects to
+     qBittorrent without a login and starts in test mode.
+   - **Its side effect on qBittorrent:** on every real start it turns on the
+     `.unwanted` folder, and creates the `Keep` and `Obsolete` tags.
+     `Session\UseUnwantedFolder=true` is now in `qBittorrent.conf`, so that setting
+     doesn't drift.
+   - **Not available in v2.2.0:** `min_days_stalled`, which is on `main`. Until a
+     release has it, a stalled torrent goes after 3 strikes, and a restart resets them.
+   - **Next:** a few days in test mode, reading what it would remove in the journal,
+     then `decluttarrTestRun = false`.
 3. **qbit_manage**, first with `dry_run` on:
    - `tag_nohardlinks` for the \*arr categories;
    - orphan cleanup;

@@ -298,6 +298,21 @@ services:
     depends_on:
       - audiomuse_redis
 
+  # Cleans stuck downloads out of the *arr queues (failed, stalled, slow, without
+  # metadata). Its jobs and mode are in decluttarr-config.nix.
+  decluttarr:
+    image: ghcr.io/manimatter/decluttarr:v2.2.0@sha256:fd3dc206c17df32190cda1bed2ef3ee1cb9726bd108aa7e97e83e47cb3e72d78
+    restart: unless-stopped
+    # With the apps and the download clients, which it reaches on localhost.
+    network_mode: service:vpn
+    environment:
+      - TZ=Europe/Brussels
+    volumes:
+      # Rendered by sops: it holds the apps' API keys.
+      - ${DECLUTTARR_CONFIG_PATH}:/app/config/config.yaml:ro
+    depends_on:
+      - vpn
+
   # Configarr applies the *arr apps' declared settings (configarr-config.nix) and exits.
   # Not part of the stack: the profile keeps `compose up` from starting it. The
   # `configarr` unit (default.nix) runs it once the apps answer, with
