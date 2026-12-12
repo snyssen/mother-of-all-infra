@@ -2,7 +2,9 @@
 
 Status: **Tools evaluated 2026-12-10. Decided 2026-12-11: switch to qBittorrent, with
 qbit_manage and decluttarr, and no integrity tool. Phase 0 done: Lidarr no longer
-hardlinks music, the rest is unchanged.** Grew out of the
+hardlinks music, the rest is unchanged. Phase 1 done. Phase 2 under way (2026-12-12):
+qBittorrent live, decluttarr in test mode, qbit_manage without deletes; Configarr
+(phase 3) brought forward for the download clients.** Grew out of the
 [data retention plan](retention.md#torrents), which hands its torrent policy over to
 this one.
 
@@ -413,6 +415,10 @@ no such variable, and nothing needs its key.
      namespace, so it reaches everything on localhost. Its config,
      `decluttarr-config.nix`, is rendered by sops, and `decluttarrTestRun` in
      `default.nix` sets `test_run`.
+   - **Download clients: qBittorrent only.** SABnzbd would only give it Usenet speeds
+     for the slow job, which falls back on the apps' figures, and decluttarr logs a
+     failed request's URL. With SABnzbd, that URL holds the API key: its first start,
+     before SABnzbd was up, put the key in the journal and in Loki.
    - **Jobs on**, every 10 minutes, 3 strikes (about 30 min):
      - failed downloads, stalled, slow (below 100 KB/s), and missing metadata;
      - failed imports, limited to upgrade rejections, dangerous files and invalid
@@ -430,15 +436,39 @@ no such variable, and nothing needs its key.
      release has it, a stalled torrent goes after 3 strikes, and a restart resets them.
    - **Next:** a few days in test mode, reading what it would remove in the journal,
      then `decluttarrTestRun = false`.
-3. **qbit_manage**, first with `dry_run` on:
-   - `tag_nohardlinks` for the \*arr categories;
-   - orphan cleanup;
-   - a `share_limits` group on `noHL` with `cleanup: true` and a short
-     `max_seeding_time`;
-   - the recycle bin, with `empty_after_x_days` at around 7.
+3. **qbit_manage**, for the torrent's life after import.
 
-   Check a week of dry-run output: the `noHL` torrents should be exactly those whose
-   media is gone. Then turn `dry_run` off.
+   *Ready to deploy without deletes, 2026-12-12.*
+   - **Running:** v5.0.0 as the `qbit_manage` service, every 30 minutes, in the vpn
+     namespace (qBittorrent lets it in without a login). Its config,
+     `qbit-manage-config.nix`, holds no secret. qbit_manage writes its defaults back
+     into the file, so `streaming-download-clients-config` installs it into
+     `/var/lib/app-data/qbit_manage` before every start, instead of mounting it
+     read-only.
+   - **No `dry_run`:** it can't show the share limits, since in a dry run the `noHL`
+     tags their groups match on are never set. Instead, `qbitManageDeletes` in
+     `default.nix` turns off everything that deletes. It still tags and sorts
+     torrents into groups, which is the preview.
+   - **`tag_nohardlinks`** for `tv`, `movies` and `music`, with `ignore_root_dir`: a
+     link elsewhere under `/data/torrent` doesn't count as being in the library.
+   - **Share limit groups:**
+     - `noHL` gets a 14-day seeding time (in all, not since the tag). With deletes on, the
+       torrent and its data then go to the recycle bin. Off, qBittorrent only stops
+       seeding it.
+     - `default`, everything else, has no limit.
+     - qBittorrent's global limits are off.
+   - **Recycle bin and orphans:** both live under `/data/torrent` (`.RecycleBin`,
+     `.orphaned`) and are emptied after 7 days. Orphans must be an hour old. Pieces
+     still downloading (`*.!qB`) and the `.unwanted` folder are skipped. A run moving more
+     than 50 files stops.
+   - **Tested locally** on a throwaway qBittorrent, with one torrent whose link was
+     gone, one hardlinked elsewhere, and an orphan file:
+     - deletes off: the first is tagged `noHL` and limited to 14 days, the second gets
+       no limit, and the orphan stays;
+     - deletes on: the orphan moves to `.orphaned/tv/`.
+   - **Next:** read its log and the `noHL` tags in qBittorrent. They should be exactly
+     the torrents whose media is gone, plus all of music, which Lidarr copies. Clear
+     out what must not become an orphan, then set `qbitManageDeletes = true`.
 
 No global seed ratio or idle limit in qBittorrent, and *Remove Completed* stays **off**
 in the \*arr apps.

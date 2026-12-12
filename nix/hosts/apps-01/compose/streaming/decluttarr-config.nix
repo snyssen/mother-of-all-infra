@@ -1,7 +1,7 @@
 { config, testRun }:
 # decluttarr's config: the jobs that clean stuck downloads out of the *arr queues
 # (docs/plans/streaming-overhaul.md, phase 2). JSON, which decluttarr reads as the YAML it
-# is. Rendered by sops (default.nix): it holds the apps' API keys and SABnzbd's.
+# is. Rendered by sops (default.nix): it holds the apps' API keys.
 #
 # Options are those of v2.2.0, the pinned image. `main` has more (min_days_stalled, for
 # one) that the release doesn't read.
@@ -74,14 +74,12 @@ builtins.toJSON {
   };
 
   # Named as in the apps (configarr-config.nix), which is how decluttarr matches them.
+  # SABnzbd isn't here: decluttarr would only use it to measure Usenet speeds for
+  # remove_slow (it falls back on the apps' figures), and it logs a failed request's
+  # URL, SABnzbd's API key included, which it did on its first start, before SABnzbd
+  # was up.
   download_clients = {
     # No login: qBittorrent lets localhost in (qBittorrent.conf in default.nix).
     qbittorrent = [ { base_url = "http://localhost:8090"; } ];
-    sabnzbd = [
-      {
-        base_url = "http://localhost:8080";
-        api_key = secret "usenet/api_key";
-      }
-    ];
   };
 }

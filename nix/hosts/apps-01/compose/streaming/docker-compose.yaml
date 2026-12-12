@@ -313,6 +313,30 @@ services:
     depends_on:
       - vpn
 
+  # The torrent's life after import: tags torrents whose media has left the library and
+  # removes them after a while, and clears files no torrent holds. Its config
+  # (qbit-manage-config.nix) is installed into /config before every start.
+  qbit_manage:
+    image: ghcr.io/stuffanthings/qbit_manage:v5.0.0@sha256:42eb8c7071f753192c7fbc55e398228fc803a25ca70f810d3fae0db3e8896c51
+    restart: unless-stopped
+    # With qBittorrent, which it reaches on localhost.
+    network_mode: service:vpn
+    environment:
+      - PUID=33
+      - PGID=100
+      - TZ=Europe/Brussels
+      - QBT_CONFIG_DIR=/config
+      # Minutes between runs.
+      - QBT_SCHEDULE=30
+      # Seconds, so qBittorrent is up for its first run.
+      - QBT_STARTUP_DELAY=60
+    volumes:
+      - /var/lib/app-data/qbit_manage:/config
+      # The same path as in qBittorrent: it checks hardlinks, and moves files.
+      - /mnt/bulk/streaming/torrent:/data/torrent
+    depends_on:
+      - vpn
+
   # Configarr applies the *arr apps' declared settings (configarr-config.nix) and exits.
   # Not part of the stack: the profile keeps `compose up` from starting it. The
   # `configarr` unit (default.nix) runs it once the apps answer, with

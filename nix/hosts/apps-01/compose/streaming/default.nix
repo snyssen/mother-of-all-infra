@@ -21,6 +21,14 @@ let
   # The same for decluttarr: true makes it only log what it would remove.
   decluttarrTestRun = true;
 
+  # qbit_manage's switch for everything that deletes (removing torrents past their share
+  # limit, clearing orphaned files). Off, it still tags and groups torrents, which shows
+  # what it would do. See qbit-manage-config.nix.
+  qbitManageDeletes = false;
+  qbitManageConfig = pkgs.writeText "qbit_manage.yml" (
+    builtins.toJSON (import ./qbit-manage-config.nix { deletes = qbitManageDeletes; })
+  );
+
   arrApps = [
     "sonarr"
     "radarr"
@@ -110,6 +118,7 @@ in
     "d /var/lib/app-data/qbittorrent/config 0750 33 100 -"
     "d /var/lib/app-data/qbittorrent/config/qBittorrent 0750 33 100 -"
     "d /var/lib/app-data/configarr/repos 0750 0 0 -"
+    "d /var/lib/app-data/qbit_manage 0750 33 100 -"
   ];
 
   sops.secrets = {
@@ -255,6 +264,7 @@ in
       config.sops.templates."sabnzbd.ini".content
       qbittorrentConf
       qbittorrentCategories
+      qbitManageConfig
     ];
     serviceConfig = {
       Type = "oneshot";
@@ -268,6 +278,7 @@ in
           /var/lib/app-data/qbittorrent/config/qBittorrent/qBittorrent.conf
         install -m 0600 -o 33 -g 100 ${qbittorrentCategories} \
           /var/lib/app-data/qbittorrent/config/qBittorrent/categories.json
+        install -m 0600 -o 33 -g 100 ${qbitManageConfig} /var/lib/app-data/qbit_manage/config.yml
       '';
     };
   };
@@ -584,6 +595,7 @@ in
       config.sops.templates."decluttarr.yaml".content
       qbittorrentConf
       qbittorrentCategories
+      qbitManageConfig
       ./qbittorrent-port.sh
     ];
     inherit composeFile;
