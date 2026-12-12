@@ -543,12 +543,61 @@ is easier with the \*arr settings in git, starting with the download clients.
   provider settings. It stays on, set in the UI.
 - **No periodic run yet:** a timer that also reverts UI drift is easy to add later.
 
-Next sections, one at a time: the plan below.
+**Everything else, decided 2026-12-12:** as much as Configarr can manage, with the TRaSH
+Guides as the reference and a departure only where it's needed. Written and checked
+locally the same day, against throwaway Sonarr, Radarr, Lidarr and Prowlarr on the pinned
+images, with a throwaway ntfy:
+- the dry run shows the plan, the real run applies it, a second run changes nothing.
+  One exception, cosmetic: a dry run always lists the quality definitions as changing,
+  though a real run finds them up to date;
+- Lidarr's own "None" metadata profile can't be declared (Configarr wants a type in each
+  list), so it's left as Lidarr has it.
 
-Start with what has the most UI drift: quality profiles and custom formats for Sonarr
-and Radarr (TRaSH). Then download clients and notifications. Rendered by
-`sops.templates` like `sabnzbd.ini`, and run as a oneshot after `compose-streaming`, or
-on its own schedule. Lidarr last: its support is experimental.
+- **Quality profiles, Sonarr and Radarr:** the TRaSH French guide's MULTi profiles.
+  - `VO (WEB 2160p)`, from `[French MULTi.VO]`: the original audio is required, whatever
+    the language. Everything currently on "Any" moves to it.
+  - `VF (WEB 2160p)`, from `[French MULTi.VF]`: French audio required instead, for the
+    titles watched dubbed. Assigned by hand.
+  - In both, a MULTi release with the original and French tracks is preferred (+500).
+  - Every indexer reads MULTi as original plus French, as the guide sets it.
+  - Upgrades on, up to a custom format score of 10000.
+  - **Departing from TRaSH:** WEB only, 2160p first, with WEB 1080p as the fallback. The
+    guide's profiles also take Bluray encodes (20 to 40 GB a movie). Upgrading the whole
+    library to those would take 8 to 15 TB, and 6.1 TB is free. Its Radarr profile also
+    has no 1080p fallback other than remuxes.
+  - Every other profile and custom format is deleted.
+- **TRaSH naming** for Jellyfin: TVDB/TMDB ids in new folders, and the guide's file
+  names. Only new folders and newly imported files take it; renaming what's there is a
+  button in each app. Sonarr's season folders keep `Season {season}`, so that an
+  existing season isn't split into two folders.
+- **Media management:** as it was, except "Propers and Repacks" set to *Do not prefer*
+  in Sonarr and Radarr, as TRaSH asks when custom formats rank repacks. Lidarr keeps
+  *Prefer and upgrade*.
+- **Notifications:** ntfy (`http://ntfy`, the `streaming` topic and token) in all four
+  apps, with the events the Email ones had. The Email notifications, still on the old
+  SMTP relay, are deleted.
+- **Prowlarr:** its indexers, applications and sync profile, with nothing else allowed.
+  NZBFinder's API key is new in sops (`prowlarr/nzbfinder_api_key`).
+- **Declared as they are:** root folders, delay profiles, indexer settings, metadata files
+  (all off), UI settings, backup policy, Lidarr's naming, metadata profiles and root
+  folder.
+- **Left in the UIs:**
+  - Lidarr's quality profiles: there's no TRaSH guide for music, and with upgrades on
+    Lidarr would also go after albums imported by hand;
+  - Lidarr's tag writing;
+  - Bazarr.
+
+**Rollout:**
+1. Add NZBFinder's API key to sops, then deploy with `configarrDryRun = true`, and read
+   the dry run's diff in the journal.
+2. Before the real run, rename "Any" to `VO (WEB 2160p)` in Sonarr and Radarr, and "Any -
+   FR" to `VF (WEB 2160p)` in Radarr. Configarr matches profiles by name: renamed, the
+   existing profiles become the new ones in place, and their series and movies follow.
+   Otherwise the new profiles are created empty, and the old ones can't be deleted
+   while in use.
+3. Set `configarrDryRun = false`. Upgrades then start, as each title comes up in an RSS
+   sync or a search.
+4. Later: a timer that reruns Configarr, so changes made in the UI get reverted.
 
 ### Phase 4 (optional): Exportarr
 
@@ -566,4 +615,3 @@ Configarr stalls.
 - qBittorrent's exact `qBittorrent.conf` key names (auth bypass, whitelist, disk I/O
   type) on the current version, and whether POSIX disk I/O is enough on NFS or the
   `libtorrentv1` tag is needed.
-- How far should Configarr go? Quality profiles only, or every setting it supports?

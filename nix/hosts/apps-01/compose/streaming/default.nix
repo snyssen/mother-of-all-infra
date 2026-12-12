@@ -179,6 +179,10 @@ in
     "compose-stacks/streaming/usenet/nzb_key" = {
       sopsFile = ../../data/streaming.yaml;
     };
+    # Prowlarr's Usenet indexer, for Configarr (configarr-config.nix).
+    "compose-stacks/streaming/prowlarr/nzbfinder_api_key" = {
+      sopsFile = ../../data/streaming.yaml;
+    };
   }
   // lib.genAttrs (map (app: "compose-stacks/streaming/${app}/api_key") arrApps) (_: {
     sopsFile = ../../data/streaming.yaml;
@@ -573,7 +577,7 @@ in
         # namespace they share, for up to 5 minutes.
         # The *arr apps' /ping needs no key; qBittorrent's version needs no login from
         # localhost.
-        for url in 8989/ping 7878/ping 8686/ping 8090/api/v2/app/version; do
+        for url in 8989/ping 7878/ping 8686/ping 9696/ping 8090/api/v2/app/version; do
           for i in {1..60}; do
             compose exec -T vpn wget -q -O /dev/null "http://localhost:$url" && break
             if [ "$i" -eq 60 ]; then
