@@ -45,16 +45,26 @@ services:
       - /var/lib/app-data/audiobookshelf/config:/config
       - /var/lib/app-data/audiobookshelf/metadata:/metadata
 
-  torrent:
-    image: lscr.io/linuxserver/transmission:4.1.4@sha256:54d90761b75cac1c2af6901ce6edaac037cbd77ce8624236321e33154602f76a
+  # The torrent client. Its settings (qBittorrent.conf, categories.json) are installed
+  # before every start by streaming-download-clients-config (default.nix); gluetun
+  # sets its listening port (qbittorrent-port.sh).
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:5.3.1@sha256:d8a89f6696f87d5c8490cdea6c18ce997841dd86444920c17989eb4faddd345a
     restart: unless-stopped
     network_mode: service:vpn
     environment:
       - PUID=33
       - PGID=100
       - TZ=Europe/Brussels
+      # Not 8080: SABnzbd has it, in the same network namespace.
+      - WEBUI_PORT=8090
+      # Group-writable files, so anything in group 100 can manage them too.
+      - UMASK=002
     volumes:
-      - /mnt/bulk/torrent:/config
+      # On the local disk, not NFS: the resume data is rewritten all the time, and
+      # holds nothing worth a backup (the plan's "Backups" row).
+      - /var/lib/app-data/qbittorrent/config:/config
+      # Where the *arr apps expect downloads (TRaSH Guides layout).
       - /mnt/bulk/streaming/torrent:/data/torrent
     depends_on:
       - vpn
@@ -288,6 +298,29 @@ services:
     depends_on:
       - audiomuse_redis
 
+  # Configarr applies the *arr apps' declared settings (configarr-config.nix) and exits.
+  # Not part of the stack: the profile keeps `compose up` from starting it. The
+  # `configarr` unit (default.nix) runs it once the apps answer, with
+  # `docker compose run --rm configarr`. Declared here rather than in Nix so Renovate
+  # keeps its image up to date like the others.
+  configarr:
+    image: ghcr.io/raydak-labs/configarr:1.41.1@sha256:7dcce2a8517f4f9424ce7e198cfd9e3e3779ce499127b8f56668b00f885b9120
+    profiles:
+      - configarr
+    networks:
+      - web
+    environment:
+      # Set by the configarr unit: true while a section is being checked.
+      - DRY_RUN
+      # Without this, an app it fails to configure is only logged, and the run still
+      # exits 0.
+      - STOP_ON_ERROR=true
+    volumes:
+      # Rendered by sops: it holds the apps' API keys.
+      - ${CONFIGARR_CONFIG_PATH}:/app/config/config.yml:ro
+      # The TRaSH Guides and Recyclarr templates it clones on every run.
+      - /var/lib/app-data/configarr/repos:/app/repos
+
   vpn:
     image: qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
     cap_add:
@@ -303,7 +336,7 @@ services:
     # Sonarr/Radarr settings, say) instead of the lookup leaking to the LAN resolvers,
     # which are unreachable through the tunnel.
     extra_hosts:
-      - torrent:127.0.0.1
+      - qbittorrent:127.0.0.1
       - usenet:127.0.0.1
       - sonarr:127.0.0.1
       - radarr:127.0.0.1
@@ -313,11 +346,15 @@ services:
       - pinchflat:127.0.0.1
     volumes:
       - /var/lib/app-data/gluetun:/gluetun
+      - ./qbittorrent-port.sh:/scripts/qbittorrent-port.sh:ro
     environment:
       - VPN_SERVICE_PROVIDER=protonvpn
       - VPN_TYPE=wireguard
       - PORT_FORWARD_ONLY=on
       - VPN_PORT_FORWARDING=on
+      # qBittorrent listens on whichever port ProtonVPN forwards: see the script.
+      - VPN_PORT_FORWARDING_UP_COMMAND=/bin/sh /scripts/qbittorrent-port.sh {{PORT}} {{VPN_INTERFACE}}
+      - VPN_PORT_FORWARDING_DOWN_COMMAND=/bin/sh /scripts/qbittorrent-port.sh 0 lo
       - DNS_UNBLOCK_HOSTNAMES=news.eweka.nl
       - TZ=Europe/Brussels
       - UPDATER_PERIOD=24h

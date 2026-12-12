@@ -36,7 +36,7 @@ backed up by Backrest; see [Backups](../operations/backups.md).
 | skyrim-together | Skyrim Together Reborn game server | UDP `:10578` | `nix/hosts/apps-01/compose/skyrim-together/` |
 | speedtest | LibreSpeed speed test | `speedtest.` | `nix/hosts/apps-01/compose/speedtest/` |
 | speedtest-tracker | Speedtest Tracker, scheduled internet speed tests | `speedtest-tracker.` | `nix/hosts/apps-01/compose/speedtest-tracker/` |
-| streaming | Jellyfin, PeerTube, Audiobookshelf, the *arr apps, SABnzbd, Transmission behind Gluetun, Pinchflat, AudioMuse, Lidify, LidaTube | `streaming.`, `peertube.`, `audiobooks.`, `yt.`, `sonarr.`, `radarr.`, … | `nix/hosts/apps-01/compose/streaming/` |
+| streaming | Jellyfin, PeerTube, Audiobookshelf, the *arr apps, SABnzbd, qBittorrent behind Gluetun, Pinchflat, AudioMuse, Lidify, LidaTube | `streaming.`, `peertube.`, `audiobooks.`, `yt.`, `sonarr.`, `radarr.`, … | `nix/hosts/apps-01/compose/streaming/` |
 | team-wiki | Wiki.js | `${config.domains.team}` (apex) | `nix/hosts/apps-01/compose/team-wiki/` |
 | unifi | UniFi Network Application, with MongoDB | `unifi.`, `unifi-guest.` (LAN and tailnet only) | `nix/hosts/apps-01/compose/unifi/` |
 | Backrest | restic backups with a web UI (native NixOS service) | `backrest.` | `nix/hosts/apps-01/backrest.nix` |

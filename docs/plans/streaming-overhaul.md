@@ -370,6 +370,39 @@ no such variable, and nothing needs its key.
      `transmission-peer-port`.
 
    Watch memory, throughput and the forwarded port for a week before going on.
+
+   *Done 2026-12-12; the week of watching starts now.* Configarr's first real run created
+   qBittorrent and deleted Transmission in Sonarr, Radarr and Lidarr. In all three, both
+   clients pass the apps' own connection test, and `copyUsingHardlinks` is as declared.
+   gluetun hands qBittorrent the forwarded port on `tun0`, and logs it as INFO.
+
+   How it was built:
+   - **Client:** qBittorrent 5.3.1 runs as `qbittorrent`, web UI on 8090. Its config is
+     in `/var/lib/app-data/qbittorrent/config`, on the local disk rather than NFS.
+     `qBittorrent.conf` and `categories.json` (`tv`, `movies`, `music`) come from
+     `default.nix`.
+   - **Key names:** checked by setting each through the API of a throwaway 5.3.1 and
+     reading the file back.
+   - **Port:** gluetun's up and down commands run `qbittorrent-port.sh`, replacing the
+     `transmission-peer-port` timer.
+   - **Transmission removed outright**, not left to drain: its queue was already
+     empty, and no torrent comes from a private tracker (seeding is only for being a
+     good citizen). Keeping it would also have meant two clients sharing
+     `/data/torrent`, where qbit_manage's orphan cleanup would take Transmission's
+     files for orphans. Left on disk, for a decision by hand:
+     - `/mnt/bulk/torrent` on apps-01, its config, now unused;
+     - three folders under `torrent/music` that no client holds any more: Gorillaz's
+       *The Mountain* (hardlinked to the library, so safe to delete), Digitalism's *I
+       Love You, Dude* (a failed import; the library has its own copy) and U2's *Days
+       Of Ash EP* (the failed import still wanted: import it by hand in Lidarr first).
+   - **Traefik:** `torrent.<domain>` points at qBittorrent.
+   - **Tested locally** with the generated files and the pinned images:
+     - settings load as written;
+     - no login from localhost or from inside 172.16.0.0/12, a 403 from outside;
+     - gluetun's image, in qBittorrent's namespace, sets the port and interface, and
+       resets them with the down command.
+   - **The \*arr side is Configarr's**, brought forward from phase 3: qBittorrent as
+     the download client in Sonarr, Radarr and Lidarr, Transmission deleted there.
 2. **decluttarr** for the queue jobs (failed, stalled, missing metadata, slow), with its
    config rendered by sops. Leave its seeding-removal job **off**: qbit_manage owns the
    torrent lifecycle.
@@ -423,6 +456,41 @@ Things to know:
 
 ### Phase 3: Configarr
 
+*Brought forward and started 2026-12-12, before the rest of phase 2*: every later step
+is easier with the \*arr settings in git, starting with the download clients.
+
+- **How it runs:** `configarr` is a profile-only service in the stack's compose file,
+  so Renovate updates its image and `compose up` never starts it. A oneshot unit
+  (`systemd.services.configarr`) runs it with `docker compose run --rm configarr`:
+  - on every (re)start of `compose-streaming`, once the apps answer, and whenever its
+    config or mode changes;
+  - with `STOP_ON_ERROR`, so a setting that fails to apply fails the unit and the
+    deploy.
+- **The config:** `configarr-config.nix`, rendered by sops (API keys from phase 1). It
+  is Nix data rendered to JSON, which Configarr reads as YAML.
+- **Dry run first:** `configarrDryRun` in `default.nix` sets `DRY_RUN`. Each new section
+  goes in with it on; we read the diff in the journal, then turn it off.
+- **First section:**
+  - Download clients in Sonarr, Radarr and Lidarr: qBittorrent (`remove_completed` off,
+    since qbit_manage owns the torrent's life) and SABnzbd, as the apps had it.
+    `delete_unmanaged` removes the rest, which is Transmission.
+  - The download-handling settings, as the apps had them.
+  - `copyUsingHardlinks`: on for Sonarr and Radarr, **off for Lidarr** (phase 0).
+- **Tested locally on 2026-12-12,** against a throwaway Sonarr 4.0.20 and qBittorrent
+  5.3.1 sharing a namespace, as on apps-01, with Configarr 1.41.1:
+  - the dry run reports and changes nothing;
+  - a real run creates the client, deletes the unlisted one, and sets
+    `copyUsingHardlinks`;
+  - a second run changes nothing.
+
+  Quality profiles, custom formats and the like are left alone while they aren't
+  configured.
+- **Not covered by Configarr:** Lidarr's tag writing, which lives in its metadata
+  provider settings. It stays on, set in the UI.
+- **No periodic run yet:** a timer that also reverts UI drift is easy to add later.
+
+Next sections, one at a time: the plan below.
+
 Start with what has the most UI drift: quality profiles and custom formats for Sonarr
 and Radarr (TRaSH). Then download clients and notifications. Rendered by
 `sops.templates` like `sabnzbd.ini`, and run as a oneshot after `compose-streaming`, or
@@ -444,6 +512,4 @@ Configarr stalls.
 - qBittorrent's exact `qBittorrent.conf` key names (auth bypass, whitelist, disk I/O
   type) on the current version, and whether POSIX disk I/O is enough on NFS or the
   `libtorrentv1` tag is needed.
-- Do any of the current torrents come from a private tracker with a minimum seed time?
-  That decides how soon Transmission's torrents can go.
 - How far should Configarr go? Quality profiles only, or every setting it supports?
