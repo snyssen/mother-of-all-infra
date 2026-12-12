@@ -44,6 +44,11 @@
     argunix.inputs.disko.follows = "disko";
     comin.url = "github:nlewo/comin";
     comin.inputs.nixpkgs.follows = "nixpkgs";
+    # Not only to save a nixpkgs copy: unfollowed, treefmt-nix's own nixpkgs
+    # (nixpkgs-unstable) takes the `nixpkgs` node name in flake.lock and pushes ours to
+    # `nixpkgs_2`. Renovate resolves inputs by node name, so it then reads our nixpkgs as
+    # a floating nixpkgs-unstable ref and never proposes the next NixOS release.
+    comin.inputs.treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
 
     # Traefik plugin sources, pinned here so ingress's Traefik can load them from disk
     # instead of downloading them at startup — see the plugin note in
