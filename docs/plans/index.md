@@ -25,6 +25,10 @@ an obsolete banner.
   a UniFi Cloud Gateway (UCG-Max), retiring the self-hosted controller, an IoT VLAN
   reachable only from Home Assistant, and egress visibility and control. Hardware not
   bought yet.
+- **[Post-quantum SOPS and a private secrets repo](sops-post-quantum.md)** — moving the
+  SOPS files to a private repo mounted as a submodule, re-encrypting them to PQ-only age
+  recipients still derived from the SSH host keys, and rotating the long-lived secrets
+  left in public history. Not started.
 - **[Data retention](retention.md)** — inventory of every store that grows on its own
   (logs, metrics, recordings, caches, backups), what already has a retention policy, and
   the policy to add where none exists. Inventory done.

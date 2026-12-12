@@ -67,6 +67,7 @@ nav:
       - Backup server on NixOS: plans/backup-server-nixos.md
       - NixOS 26.11 and Backrest 1.15: plans/nixos-26.11-backrest-1.15.md
       - UniFi gateway and IoT VLAN: plans/unifi-gateway.md
+      - Post-quantum SOPS: plans/sops-post-quantum.md
       - Data retention: plans/retention.md
       - Streaming stack overhaul: plans/streaming-overhaul.md
   - Archive:
