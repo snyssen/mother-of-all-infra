@@ -36,6 +36,13 @@
       // Only allow upgrading one major version up
       "allowedVersions": "<={{add major 1}}"
     },
+    // qBittorrent: linuxserver's 2020-2021 Ubuntu builds of qBittorrent 4.3.x are
+    // tagged 14.3.x.<date>…ubuntu18.04.1/20.04.1-lsNNN (and plain 20.04.1), which
+    // Renovate reads as majors 14 and 20, far above the real 5.x.
+    {
+      "matchPackageNames": "lscr.io/linuxserver/qbittorrent",
+      "allowedVersions": "<14"
+    },
     // OWASP CRS for CrowdSec AppSec (see the crowdsec-crs datasource below): out of the
     // non-major group and never automerged. A CRS bump can rename the rule IDs and
     // variables our exclusions target, so each one gets its own PR and a look.
