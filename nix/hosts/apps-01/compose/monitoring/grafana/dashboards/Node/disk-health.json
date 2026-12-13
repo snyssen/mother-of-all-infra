@@ -83,14 +83,14 @@
     {
       "type": "table",
       "title": "Drive health",
-      "description": "One row per disk. Green everywhere = healthy. Any red cell is worth reading the \"What do these numbers mean?\" row at the bottom of this dashboard. Empty cells mean the attribute does not exist for that kind of drive (NVMe drives have no attributes 5–199; HDDs have no wear or media-error counters).",
+      "description": "One row per disk, with its size (to check whether a spare can replace it). Green everywhere = healthy. Any red cell is worth reading the \"What do these numbers mean?\" row at the bottom of this dashboard. Empty cells mean the attribute does not exist for that kind of drive (NVMe drives have no attributes 5–199; HDDs have no wear or media-error counters).",
       "id": 1,
       "datasource": {
         "type": "prometheus",
         "uid": "Lxg23YOVk"
       },
       "gridPos": {
-        "h": 8,
+        "h": 11,
         "w": 24,
         "x": 0,
         "y": 1
@@ -264,6 +264,19 @@
           "range": false,
           "legendFormat": "__auto",
           "refId": "M"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "Lxg23YOVk"
+          },
+          "editorMode": "code",
+          "expr": "max by (device) (smartctl_device_capacity_bytes{instance=\"$instance\"})",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "legendFormat": "__auto",
+          "refId": "N"
         }
       ],
       "transformations": [
@@ -283,32 +296,33 @@
               "ata_additional_product_id": true,
               "ata_version": true,
               "sata_version": true,
-              "form_factor": true,
               "protocol": true,
               "scsi_product": true,
               "scsi_revision": true,
               "scsi_vendor": true,
               "scsi_version": true,
               "model_family": true,
-              "firmware_version": true
+              "firmware_version": true,
+              "model_name": true,
+              "serial_number": true,
+              "interface": true
             },
             "indexByName": {
               "device": 0,
-              "model_name": 1,
-              "serial_number": 2,
-              "interface": 3,
-              "Value #B": 4,
-              "Value #C": 5,
-              "Value #D": 6,
-              "Value #H": 7,
-              "Value #I": 8,
-              "Value #E": 9,
-              "Value #F": 10,
-              "Value #G": 11,
-              "Value #J": 12,
-              "Value #L": 13,
-              "Value #K": 14,
-              "Value #M": 15
+              "form_factor": 1,
+              "Value #N": 2,
+              "Value #B": 3,
+              "Value #C": 4,
+              "Value #D": 5,
+              "Value #H": 6,
+              "Value #I": 7,
+              "Value #E": 8,
+              "Value #F": 9,
+              "Value #G": 10,
+              "Value #J": 11,
+              "Value #L": 12,
+              "Value #K": 13,
+              "Value #M": 14
             },
             "renameByName": {}
           }
@@ -335,50 +349,26 @@
               {
                 "id": "displayName",
                 "value": "Device"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value #N"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Size"
               },
               {
-                "id": "custom.width",
-                "value": 330
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "model_name"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Model"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "serial_number"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Serial"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "interface"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Bus"
+                "id": "unit",
+                "value": "decbytes"
               },
               {
-                "id": "custom.width",
-                "value": 60
+                "id": "decimals",
+                "value": 1
               }
             ]
           },
@@ -432,10 +422,6 @@
                     }
                   }
                 ]
-              },
-              {
-                "id": "custom.width",
-                "value": 80
               }
             ]
           },
@@ -479,10 +465,6 @@
                   "type": "color-background",
                   "mode": "basic"
                 }
-              },
-              {
-                "id": "custom.width",
-                "value": 70
               }
             ]
           },
@@ -528,10 +510,6 @@
                 }
               },
               {
-                "id": "custom.width",
-                "value": 80
-              },
-              {
                 "id": "decimals",
                 "value": 1
               }
@@ -569,10 +547,6 @@
                   "type": "color-background",
                   "mode": "basic"
                 }
-              },
-              {
-                "id": "custom.width",
-                "value": 95
               }
             ]
           },
@@ -608,10 +582,6 @@
                   "type": "color-background",
                   "mode": "basic"
                 }
-              },
-              {
-                "id": "custom.width",
-                "value": 110
               }
             ]
           },
@@ -647,10 +617,6 @@
                   "type": "color-background",
                   "mode": "basic"
                 }
-              },
-              {
-                "id": "custom.width",
-                "value": 105
               }
             ]
           },
@@ -686,10 +652,6 @@
                   "type": "color-background",
                   "mode": "basic"
                 }
-              },
-              {
-                "id": "custom.width",
-                "value": 105
               }
             ]
           },
@@ -725,10 +687,6 @@
                   "type": "color-background",
                   "mode": "basic"
                 }
-              },
-              {
-                "id": "custom.width",
-                "value": 100
               }
             ]
           },
@@ -764,10 +722,6 @@
                   "type": "color-background",
                   "mode": "basic"
                 }
-              },
-              {
-                "id": "custom.width",
-                "value": 110
               }
             ]
           },
@@ -803,10 +757,6 @@
                   "type": "color-background",
                   "mode": "basic"
                 }
-              },
-              {
-                "id": "custom.width",
-                "value": 115
               }
             ]
           },
@@ -842,10 +792,6 @@
                   "type": "color-background",
                   "mode": "basic"
                 }
-              },
-              {
-                "id": "custom.width",
-                "value": 115
               }
             ]
           },
@@ -889,10 +835,6 @@
                   "type": "color-background",
                   "mode": "basic"
                 }
-              },
-              {
-                "id": "custom.width",
-                "value": 90
               }
             ]
           }
@@ -919,7 +861,7 @@
         "h": 4,
         "w": 24,
         "x": 0,
-        "y": 9
+        "y": 12
       },
       "targets": [
         {
@@ -984,7 +926,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 13
+        "y": 16
       },
       "panels": []
     },
@@ -998,10 +940,10 @@
         "uid": "Lxg23YOVk"
       },
       "gridPos": {
-        "h": 8,
+        "h": 14,
         "w": 12,
         "x": 0,
-        "y": 14
+        "y": 17
       },
       "targets": [
         {
@@ -1077,10 +1019,10 @@
         "uid": "Lxg23YOVk"
       },
       "gridPos": {
-        "h": 4,
+        "h": 7,
         "w": 6,
         "x": 12,
-        "y": 14
+        "y": 17
       },
       "targets": [
         {
@@ -1151,10 +1093,10 @@
         "uid": "Lxg23YOVk"
       },
       "gridPos": {
-        "h": 4,
+        "h": 7,
         "w": 6,
         "x": 18,
-        "y": 14
+        "y": 17
       },
       "targets": [
         {
@@ -1225,10 +1167,10 @@
         "uid": "Lxg23YOVk"
       },
       "gridPos": {
-        "h": 4,
+        "h": 7,
         "w": 12,
         "x": 12,
-        "y": 18
+        "y": 24
       },
       "targets": [
         {
@@ -1281,7 +1223,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 22
+        "y": 31
       },
       "panels": []
     },
@@ -1298,7 +1240,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 23
+        "y": 32
       },
       "targets": [
         {
@@ -1376,7 +1318,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 23
+        "y": 32
       },
       "targets": [
         {
@@ -1437,7 +1379,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 31
+        "y": 40
       },
       "targets": [
         {
@@ -1494,7 +1436,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 39
+        "y": 48
       },
       "panels": [
         {
@@ -1505,7 +1447,7 @@
             "h": 30,
             "w": 24,
             "x": 0,
-            "y": 40
+            "y": 49
           },
           "options": {
             "mode": "markdown",
