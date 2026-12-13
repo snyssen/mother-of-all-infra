@@ -124,6 +124,23 @@ views:
           - type: thermostat
             entity: climate.melcloudhome_f6c8_174c
             show_current_as_primary: false
+          # Listing every mode is harmless: the feature only shows those the unit supports.
+          - type: tile
+            entity: climate.melcloudhome_f6c8_174c
+            name: Mode
+            features:
+              - type: climate-hvac-modes
+                style: icons
+                hvac_modes:
+                  - "off"
+                  - heat
+                  - cool
+                  - heat_cool
+                  - auto
+                  - dry
+                  - fan_only
+            grid_options:
+              columns: full
           - type: statistics-graph
             entities:
               - sensor.melcloudhome_f6c8_174c_energy
