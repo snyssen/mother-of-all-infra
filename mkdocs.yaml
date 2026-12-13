@@ -70,6 +70,7 @@ nav:
       - Post-quantum SOPS: plans/sops-post-quantum.md
       - Data retention: plans/retention.md
       - Streaming stack overhaul: plans/streaming-overhaul.md
+      - Recursive DNS on ingress: plans/dns-recursion-ingress.md
   - Archive:
       - archive/index.md
       - apps migration plan: archive/apps-migration-plan.md

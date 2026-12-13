@@ -36,3 +36,7 @@ an obsolete banner.
   media leaves the library, stuck-download cleanup, the switch to qBittorrent (for
   qbit_manage and decluttarr), and declarative
   \*arr configuration (Configarr). Tools evaluated, qBittorrent chosen.
+- **[Recursive DNS on ingress](dns-recursion-ingress.md)** — replacing Technitium's
+  Cloudflare forwarder (gone for Belgium on 2027-01-02) with Unbound recursing on the
+  Gandi VPS, reached over DoT in the tailnet, so neither the ISP nor a public resolver
+  sees or controls lookups. Not started; due before 2027-01-02.
