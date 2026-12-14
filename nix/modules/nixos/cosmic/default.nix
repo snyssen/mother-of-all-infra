@@ -66,6 +66,7 @@ in
       ))
 
       gparted
+      gnome-calculator
 
       # Screen recording
       gst_all_1.gstreamer # dependency
