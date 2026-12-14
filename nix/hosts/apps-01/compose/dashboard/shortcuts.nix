@@ -237,7 +237,8 @@
         children = [
           {
             name = "Router";
-            url = "http://192.168.1.1";
+            # The Proximus Internet Box has no local admin page; it is managed in MyProximus.
+            url = "https://www.proximus.be/myproximus/en/Personal/services/HomeGateway__/#/myproximus/en/Personal/services/HomeGateway__/wifi";
           }
           {
             name = "Unifi controller";

@@ -240,9 +240,10 @@ resolution is therefore a manual re-pointing exercise, not an automatic cutover.
 LAN DHCP is served by `technitium-primary` only: the `Default` scope in
 `technitium_dns_setup_dhcp_scopes` (`ansible/hosts/group_vars/technitium/vars.yml`) is enabled, and
 the `technitium_dns_setup` role applies scopes and reservations to the primary alone, never to the
-secondary. It runs there because the Proximus router cannot hand out custom DNS servers in its DHCP
-offers. Leases use the `lan` domain, and Technitium publishes their hostnames under it (e.g.
-`snyssen-windows.lan`).
+secondary. It runs there because the Proximus Internet Box's DHCP only serves its own main network
+(`192.168.128.0/23`, the box refuses `192.168.0.0/23`); it reaches the LAN through its secondary
+subnet as `192.168.1.1`, with its DHCP server turned off. Leases use the `lan` domain, and
+Technitium publishes their hostnames under it (e.g. `snyssen-windows.lan`).
 
 Technitium does not fail DHCP over: while the primary is down, existing leases keep working until
 they expire (24 h), but new and expiring clients get no address until you either bring the primary

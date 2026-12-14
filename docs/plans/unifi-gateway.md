@@ -1,12 +1,14 @@
 # UniFi gateway, IoT VLAN and egress control — plan
 
-Status: **Not started. Hardware not bought yet (2026-12-02).**
+Status: **Not started. Fibre installed 2026-12-14 with a Proximus Internet Box; gateway
+not bought yet.**
 
 ## Goal
 
-Proximus fibre ("Internet Mega Fiber", 1 Gbps) is being installed. Take the occasion to:
+Proximus fibre ("Internet Mega Fiber", 1 Gbps) was installed on 2026-12-14. Take the occasion to:
 
-1. **Replace the Proximus b-box with a UniFi Cloud Gateway** that terminates PPPoE itself.
+1. **Replace the Proximus Internet Box with a UniFi Cloud Gateway** plugged straight into
+   the Proximus ONT.
 2. **Retire the self-hosted UniFi Network Application** on apps-01. The gateway runs its
    own controller, so network management no longer depends on hypervisor-01 → apps-01 →
    Docker → Traefik being up. This is why a UniFi OS VM was left out of the hypervisor
@@ -14,8 +16,9 @@ Proximus fibre ("Internet Mega Fiber", 1 Gbps) is being installed. Take the occa
 3. **Isolate IoT devices on their own VLAN**, reachable only from Home Assistant (`haos`).
 4. **See and control egress**: which device talks to which cloud, and block it, even when
    the device hardcodes its own DNS resolver.
-5. **Move DHCP to the gateway.** It only runs on Technitium because the b-box can't hand
-   out custom DNS servers (see [DHCP](#dhcp)).
+5. **Move DHCP to the gateway.** It only runs on Technitium because the Internet Box's
+   DHCP only serves its own main network, not `192.168.1.0/24` (see
+   [Current state](#current-state) and [DHCP](#dhcp)).
 6. Keep what works: Technitium stays the only DNS server, `192.168.1.0/24` and its
    addressing are unchanged.
 
@@ -31,9 +34,11 @@ Proximus fibre ("Internet Mega Fiber", 1 Gbps) is being installed. Take the occa
 
 Why the Max is enough:
 
-- **The fibre ends in the ONT**, which hands over Ethernet (to confirm with the technician,
-  see [Phase 0](#phase-0-before-the-fibre-install)). The gateway never takes fibre, so
-  the UCG-Fiber's SFP+ cage brings nothing for the WAN.
+- **The fibre ends in the ONT**, a separate Proximus box (GPON) that hands over Ethernet
+  (confirmed at the install, see [Phase 0](#phase-0-line-facts)). The gateway never takes
+  fibre, so the UCG-Fiber's SFP+ cage brings nothing for the WAN. Replacing the ONT too
+  (e.g. a GPON SFP module) would mean registering it under "Install your own equipment"
+  in MyProximus; not planned.
 - **Traffic within a network never touches the gateway.** hypervisor-01 ↔ backup,
   desktop ↔ apps-01 and the planned 10G NIC upgrades all stay on the QNAP switches. The
   gateway only carries internet traffic (1 Gbps) and inter-VLAN traffic (IoT ↔ `haos`,
@@ -75,9 +80,20 @@ adopted by the self-hosted controller this plan retires.
 
 ## Current state
 
-- The b-box is the router at `192.168.1.1`, with no port forwarded. All inbound traffic
-  arrives through the Gandi ingress host or Tailscale (see
-  [Network](../architecture/network.md)).
+- The Proximus **Internet Box** is the router, behind the ONT, with no port forwarded.
+  All inbound traffic arrives through the Gandi ingress host or Tailscale (see
+  [Network](../architecture/network.md)). It has no local admin page: it is configured
+  in MyProximus (Home Gateway). The line is in **Single VLAN** mode.
+- The Internet Box refuses `192.168.0.0/23` as its main network, which is
+  `192.168.128.1/23` (operator pool `.128.2`–`.128.127` for Proximus devices, private
+  pool `.129.0`–`.129.254`). The LAN keeps `192.168.1.0/24` through its **IPv4
+  secondary subnet**, on which the box answers as `192.168.1.1`. Its private-pool DHCP
+  server is **off**, so it doesn't compete with Technitium; that pool would hand out
+  `192.168.129.x`, which the split-horizon rules don't cover.
+- **IPv6**: the box sends router advertisements on the LAN ("Main network IPv6 RA"), so
+  clients get global IPv6 addresses from it. If those advertisements name the box as DNS
+  server, clients can bypass Technitium over IPv6; check, and turn RA off until the
+  gateway if they do.
 - **DHCP for the LAN is served by `technitium-primary`**: the `Default` scope in
   `ansible/hosts/group_vars/technitium/vars.yml`, router `192.168.1.1`, domain `lan`, one
   reservation (the Dreame vacuum). Technitium publishes lease hostnames under `.lan`, which
@@ -125,7 +141,8 @@ it; for the main LAN, blocking known DoH resolvers by IP list is best-effort onl
 ### DHCP
 
 **Decided: the gateway serves DHCP on every network.** Technitium only does it today
-because the b-box can't set the DNS servers in its offers. On the gateway:
+because the ISP router couldn't: the old b-box could not set the DNS servers in its
+offers, and the Internet Box's DHCP only covers its own `192.168.128.0/23`. On the gateway:
 
 - the NUC stops being a single point of failure for leases (Technitium has no DHCP
   failover, see [Node failure](../architecture/network.md#3-dhcp));
@@ -151,24 +168,33 @@ an app by name, add a `192.168.30.0/24` rule to the matching
 
 ## Phases
 
-### Phase 0: before the fibre install
+### Phase 0: line facts
 
-- [ ] Confirm with the technician at install that the **ONT is a separate box** from the
-      b-box, linked to it by Ethernet, and say a personal router will replace the
-      b-box. If the ONT is integrated, the b-box must stay in bridge mode instead.
-      The fibre itself is never touched by the swap: only the Ethernet cable moves.
-- [ ] Get the PPPoE credentials from MyProximus.
-- [ ] Decide about Proximus TV: the decoders depend on the b-box (IPTV on its own VLAN,
-      VLAN 20). With TV, keep the b-box for the decoders or bridge that VLAN through;
-      without TV, the b-box can go.
+- [x] **The ONT is a separate box** (Proximus GPON fibre modem), linked to the Internet
+      Box by Ethernet. The fibre itself is never touched by the swap: only the Ethernet
+      cable moves. Proximus confirmed the Internet Box can be fully replaced by a
+      personal router.
+- [x] Line mode is **Single VLAN** (shown under "Install your own equipment" in
+      MyProximus; the only mode supported with your own equipment).
+- [ ] **Confirm the WAN settings with Proximus.** A community answer on the Proximus
+      forum (Nov 2025, for a DSL line) gives **IPoE (DHCP) on VLAN 20** in Single VLAN
+      mode, not PPPoE on VLAN 10 as the b-box era used. Not confirmed for fibre. Also ask
+      about IPv6 (DHCPv6 prefix delegation? prefix size?) and the MTU.
 - [ ] Buy the gateway.
 - [ ] Take a fresh `.unf` backup from the apps-01 controller.
 
+**Fallback: bridged mode.** If the gateway can't take the line directly (WAN settings
+don't work), keep the Internet Box and turn on its **Bridged LAN host**: connect the
+gateway's WAN to the box's LAN 1 / BRIDGE port and register the gateway's WAN MAC
+address in MyProximus. The gateway then gets the public address and
+the rest of this plan is unchanged; the box only stays as a modem.
+
 ### Phase 1: gateway in place, flat network
 
-1. Set up the gateway offline: WAN = PPPoE on **VLAN 10** with the Proximus credentials.
-   Check MTU (1492 for PPPoE unless baby jumbo frames are supported) and whether IPv6
-   prefix delegation is offered.
+1. Set up the gateway offline: WAN as confirmed in [Phase 0](#phase-0-line-facts),
+   expected DHCP (IPoE) on **VLAN 20**, MTU 1500. Set up IPv6 prefix delegation if
+   offered. (In [bridged mode](#phase-0-line-facts): untagged DHCP on the box's
+   BRIDGE port instead.)
 2. Restore the controller backup onto the gateway, or use the old controller's site
    export / device migration so the APs re-inform to the gateway. Confirm all 3 APs show
    up as adopted.
@@ -179,7 +205,9 @@ an app by name, add a `192.168.30.0/24` rule to the matching
 4. A day before the swap, lower the Technitium scope's lease time to 1 h
    (`leaseTimeHours` in `vars.yml`, then the `technitium-setup` playbook), so clients
    move over quickly.
-5. Swap: ONT Ethernet → gateway WAN port, a gateway LAN port → a QNAP 2.5G port.
+5. Swap: ONT Ethernet → gateway WAN port (instead of the Internet Box), a gateway LAN
+   port → a QNAP 2.5G port. Turn off the Internet Box's secondary subnet if it stays
+   (bridged mode).
 6. DHCP cutover, back to back so two servers never hand out the same pool:
    set the Technitium scope to `enabled: false` and run the playbook, then turn on the
    gateway's DHCP server. Clients move as their leases expire, or at once on reconnect.
@@ -269,7 +297,7 @@ restic by pulling the files to apps-01:
 
 Notes:
 
-- A `.unf` holds the Wi-Fi passphrases and the PPPoE credentials. Its own encryption
+- A `.unf` holds the Wi-Fi passphrases (and WAN credentials, if any). Its own encryption
   uses a publicly known key: treat it as plaintext. It only ever sits in restic (encrypted)
   and on apps-01's encrypted disk.
 - UniFi **cloud backups** (to the UI.com account) can stay on as a second copy. That puts
@@ -340,8 +368,8 @@ controller.
 
 ## Open questions
 
-- Proximus TV: kept or not? Decides whether the b-box stays.
+- WAN settings in Single VLAN mode on fibre: IPoE on VLAN 20? MTU?
 - IoT VLAN ID and subnet.
 - Terraform for UniFi: worth the maintenance, given the provider's partial coverage?
-- Does Proximus deliver IPv6 by prefix delegation over PPPoE, and should the IoT VLAN get
+- Does Proximus deliver IPv6 by prefix delegation, and should the IoT VLAN get
   IPv6 (Matter/Thread needs link-local IPv6 only, which works regardless)?
