@@ -20,7 +20,7 @@
       just.enable = lib.mkDefault true;
       dua.enable = lib.mkDefault true;
       zellij.enable = lib.mkDefault true;
-      zellij.autoStart = lib.mkDefault true;
+      zellij.autoStart = lib.mkDefault false;
     };
     shell.fish = lib.mkIf (osConfig.shell.default == "fish") {
       enable = true;
@@ -30,7 +30,7 @@
       starship.enable = lib.mkDefault true;
       dua.enable = lib.mkDefault true;
       zellij.enable = lib.mkDefault true;
-      zellij.autoStart = lib.mkDefault true;
+      zellij.autoStart = lib.mkDefault false;
     };
   };
 }
