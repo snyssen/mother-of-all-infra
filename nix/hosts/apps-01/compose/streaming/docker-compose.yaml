@@ -32,7 +32,7 @@ services:
       - /mnt/bulk/streaming/media:/data/media
 
   audiobookshelf:
-    image: ghcr.io/advplyr/audiobookshelf:2.38.0@sha256:60064c23f32fd9099fd39e82c5132c51701d1221135bbca04cd099b589e1edc3
+    image: ghcr.io/advplyr/audiobookshelf:2.39.0@sha256:2a75a62a6f03133ec03a9464f925269fb97c9ccc2d044a469641d79297cf10ed
     restart: unless-stopped
     networks:
       - web
@@ -70,7 +70,7 @@ services:
       - vpn
 
   usenet:
-    image: lscr.io/linuxserver/sabnzbd:5.1.3@sha256:b41d0e9402e150fe9f913cb5a69888655df6722444a4dd9fbfe44f60c24db077
+    image: lscr.io/linuxserver/sabnzbd:5.2.0@sha256:21977cca8cc4a4ff31b0c0ae1469bc31d2c3b4265f9a9ad74186e40c8efde850
     restart: unless-stopped
     network_mode: service:vpn
     environment:
@@ -144,7 +144,7 @@ services:
       - vpn
 
   bazarr:
-    image: lscr.io/linuxserver/bazarr:1.6.2@sha256:0cefde35456b7091f6431186d125f70b979584f1761b88e06656384a8e53fada
+    image: lscr.io/linuxserver/bazarr:1.6.3@sha256:eadd15749fabef3d6a8e4c65488bf71ee4df82e16c8bc7a030abedb0078d3fdb
     restart: unless-stopped
     environment:
       - PUID=33
@@ -172,7 +172,7 @@ services:
       - vpn
 
   lidatube:
-    image: thewicklowwolf/lidatube:0.2.62@sha256:b4bf129c4672dd06326cf2f3ab24a3aa8637390a8c812ebba0571f067bcd9abc
+    image: thewicklowwolf/lidatube:0.2.64@sha256:28cdaed17a0e6afd51757d2eaa6c82bde6cc9fb38eeadbe9c1160e5dd475062f
     restart: unless-stopped
     environment:
       - PUID=33
@@ -185,7 +185,7 @@ services:
       - web
 
   lidify:
-    image: thewicklowwolf/lidify:0.2.13@sha256:b8a2d9239583fd25c6c56581c6280e5376c9f5a4dc0b884c7fd180127af8ea65
+    image: thewicklowwolf/lidify:0.2.14@sha256:bfb14bb35be9a0145c15e3960303b71106c1305aa744026678ccf398960ec460
     restart: unless-stopped
     environment:
       - PUID=33
