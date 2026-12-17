@@ -9,7 +9,7 @@
 # also the safer ones.
 services:
   redis:
-    image: redis:8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96
+    image: redis:8.12.2@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030
     restart: unless-stopped
     networks:
       - internal
@@ -17,7 +17,7 @@ services:
       - /var/lib/app-data/paperless/redis:/data
 
   paperless:
-    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.0@sha256:1b19c2776eac9188d3ce2dde9795ef97260c190ba8ad5abf77a3f8a74e2125d0
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.2@sha256:c73251886e7a45378371a3995a8dd29868e2e0473b02caf8c1da40f24df52628
     restart: unless-stopped
     networks:
       - internal
