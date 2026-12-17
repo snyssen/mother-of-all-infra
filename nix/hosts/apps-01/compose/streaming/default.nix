@@ -19,12 +19,12 @@ let
   configarrDryRun = false;
 
   # The same for decluttarr: true makes it only log what it would remove.
-  decluttarrTestRun = true;
+  decluttarrTestRun = false;
 
   # qbit_manage's switch for everything that deletes (removing torrents past their share
   # limit, clearing orphaned files). Off, it still tags and groups torrents, which shows
   # what it would do. See qbit-manage-config.nix.
-  qbitManageDeletes = false;
+  qbitManageDeletes = true;
   qbitManageConfig = pkgs.writeText "qbit_manage.yml" (
     builtins.toJSON (import ./qbit-manage-config.nix { deletes = qbitManageDeletes; })
   );

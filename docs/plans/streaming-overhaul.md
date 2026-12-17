@@ -2,9 +2,9 @@
 
 Status: **Tools evaluated 2026-12-10. Decided 2026-12-11: switch to qBittorrent, with
 qbit_manage and decluttarr, and no integrity tool. Phase 0 done: Lidarr no longer
-hardlinks music, the rest is unchanged. Phase 1 done. Phase 2 under way (2026-12-12):
-qBittorrent live, decluttarr in test mode, qbit_manage without deletes. Phase 3
-(Configarr) done 2026-12-12.** Grew out of the
+hardlinks music, the rest is unchanged. Phase 1 done. Phase 2 done 2026-12-17:
+qBittorrent live, decluttarr and qbit_manage removing for real after five days of
+preview. Phase 3 (Configarr) done 2026-12-12.** Grew out of the
 [data retention plan](retention.md#torrents), which hands its torrent policy over to
 this one.
 
@@ -420,11 +420,11 @@ no such variable, and nothing needs its key.
      failed request's URL. With SABnzbd, that URL holds the API key: its first start,
      before SABnzbd was up, put the key in the journal and in Loki.
    - **Jobs on**, every 10 minutes, 3 strikes (about 30 min):
-     - failed downloads, stalled, slow (below 100 KB/s), and missing metadata;
+     - failed downloads, stalled, and missing metadata;
      - failed imports, limited to upgrade rejections, dangerous files and invalid
        video. A Lidarr import below its match threshold often only needs a manual
        import, and removing it would delete the download.
-   - **Jobs off:** done-seeding, `detect_deletions` and orphans (qbit_manage owns the
+   - **Jobs off:** slow (see the test-mode findings below), done-seeding, `detect_deletions` and orphans (qbit_manage owns the
      torrent's life), and both search jobs (no library-wide re-downloads).
    - **Tested locally** with a throwaway Sonarr and qBittorrent: it connects to
      qBittorrent without a login and starts in test mode.
@@ -434,12 +434,20 @@ no such variable, and nothing needs its key.
      doesn't drift.
    - **Not available in v2.2.0:** `min_days_stalled`, which is on `main`. Until a
      release has it, a stalled torrent goes after 3 strikes, and a restart resets them.
-   - **Next:** a few days in test mode, reading what it would remove, then
-     `decluttarrTestRun = false`. Its output is in Loki, which keeps it across
+   - **Test mode, 2026-12-12 to 12-17.** Its output is in Loki, which keeps it across
      restarts: `{job="containerlogs", compose_service="decluttarr"} |= "flagged"`. A
-     strike line ends with `-> too many` once the download would be removed. Through
-     2026-12-12 it flagged only the two test downloads: the stalled episode would have
-     gone after its third strike, and nothing else was flagged.
+     strike line ends with `-> too many` once the download would be removed. It
+     would have removed:
+     - the two test downloads, as expected;
+     - Apocalypse Now (2160p WEB-DL, stalled at 99.9% with no seeders since 12-14):
+       rightly;
+     - The Bad Guys 2 (2160p, 20 GB) as slow: wrongly. It stayed below 100 KB/s for
+       about a day but finished on 12-16, four days after its grab. Small swarms are
+       the norm for 4K WEB releases on public trackers, and qBittorrent itself was
+       connected, port forwarded and unlimited.
+
+     *Decided 2026-12-17:* `remove_slow` off, the rest live (`decluttarrTestRun =
+     false`). A dead download is `remove_stalled`'s.
 3. **qbit_manage**, for the torrent's life after import.
 
    *Ready to deploy without deletes, 2026-12-12.*
@@ -470,9 +478,12 @@ no such variable, and nothing needs its key.
      - deletes off: the first is tagged `noHL` and limited to 14 days, the second gets
        no limit, and the orphan stays;
      - deletes on: the orphan moves to `.orphaned/tv/`.
-   - **Next:** read its log and the `noHL` tags in qBittorrent. They should be exactly
-     the torrents whose media is gone, plus all of music, which Lidarr copies. Clear
-     out what must not become an orphan, then set `qbitManageDeletes = true`.
+   - **Checked 2026-12-17**, five days without deletes: `noHL` was only on the one
+     music torrent (Lidarr copies), and the movies imported by hardlink had no limit.
+     The leftovers listed under step 1 were cleared by hand, so nothing under
+     `/data/torrent` was an orphan. *Deletes on* (`qbitManageDeletes = true`).
+   - **Still to see:** a season pack whose episodes leave the library one by one (see
+     below). No TV torrent had gone through by 12-17.
 
 No global seed ratio or idle limit in qBittorrent, and *Remove Completed* stays **off**
 in the \*arr apps.
@@ -624,6 +635,8 @@ Configarr stalls.
 
 ## Open questions
 
-- qBittorrent's exact `qBittorrent.conf` key names (auth bypass, whitelist, disk I/O
+- ~~qBittorrent's exact `qBittorrent.conf` key names (auth bypass, whitelist, disk I/O
   type) on the current version, and whether POSIX disk I/O is enough on NFS or the
-  `libtorrentv1` tag is needed.
+  `libtorrentv1` tag is needed.~~ Answered: the key names were checked against 5.3.1
+  (phase 2), and POSIX is enough. Through 2026-12-17, about 85 GB down and 32 GB up on
+  the NFSv4 mount, with no disk error in qBittorrent's log.

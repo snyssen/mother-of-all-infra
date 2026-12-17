@@ -26,8 +26,7 @@ builtins.toJSON {
     # true: only log what it would do (Configarr's DRY_RUN, under another name).
     test_run = testRun;
     # Minutes between runs. A strike is counted once per run, so with max_strikes at 3 a
-    # download is removed after about half an hour of being stalled, slow or without
-    # metadata. Strikes are held in memory: a restart starts them over.
+    # download is removed after about half an hour of being stalled or without metadata. Strikes are held in memory: a restart starts them over.
     timer = 10;
     # No private trackers here; every torrent comes from a public one.
     public_tracker_handling = "remove";
@@ -40,8 +39,10 @@ builtins.toJSON {
     remove_failed_downloads = true;
     remove_metadata_missing = true;
     remove_stalled = true;
-    # Below 100 KB/s on average between two runs.
-    remove_slow = true;
+    # Off: slow is what most 4K WEB torrents from public trackers look like here. In
+    # test mode it would have removed one (below 100 KB/s for a day, done in four) after
+    # 30 minutes. Dead downloads are remove_stalled's.
+    remove_slow = false;
     # Only these failures. Not every failed import is a dead end: Lidarr's "album match
     # is not close enough" ones, for instance, often only need a manual import (phase 0
     # found one still wanted), and removing them would delete the download.
@@ -75,7 +76,7 @@ builtins.toJSON {
 
   # Named as in the apps (configarr-config.nix), which is how decluttarr matches them.
   # SABnzbd isn't here: decluttarr would only use it to measure Usenet speeds for
-  # remove_slow (it falls back on the apps' figures), and it logs a failed request's
+  # remove_slow (off anyway), and it logs a failed request's
   # URL, SABnzbd's API key included, which it did on its first start, before SABnzbd
   # was up.
   download_clients = {
