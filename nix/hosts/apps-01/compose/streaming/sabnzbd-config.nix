@@ -17,11 +17,14 @@ in
   host = ::
   port = 8080
   url_base = /sabnzbd
-  # Traefik is the only way in (Authelia-gated), and every request reaches SABnzbd from
-  # Traefik's private address. verify_xff_header = 0 makes SABnzbd judge that address,
-  # not the client's in X-Forwarded-For, which from the tailnet (100.64.0.0/10) or the
-  # internet it would refuse as external.
-  inet_exposure = 0
+  # Traefik is the only way in (Authelia-gated): the vpn container publishes no port, so
+  # SABnzbd is reached only over the Docker networks. Its own local/external check is
+  # therefore off (inet_exposure = 4: web UI and API for any client). Since 5.2.0 it
+  # refuses a request carrying X-Forwarded-For while verify_xff_header is off, and
+  # verifying the header would only make it judge tailnet (100.64.0.0/10) and internet
+  # clients as external, so exposure is the setting that has to give.
+  # Not 5: that adds SABnzbd's own login for external clients.
+  inet_exposure = 4
   verify_xff_header = 0
   local_ranges = ,
   host_whitelist = usenet.${config.domains.main},
