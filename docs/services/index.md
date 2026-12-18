@@ -51,3 +51,4 @@ backed up by Backrest; see [Backups](../operations/backups.md).
 
 - [Monitoring](monitoring.md)
 - [Scanner to Paperless](scanner-to-paperless.md)
+- [Streaming: downloads and the \*arr apps](streaming.md)

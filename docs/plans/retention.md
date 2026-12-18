@@ -452,9 +452,10 @@ torrent whose data is hardlinked into the library costs no extra space, so seedi
 free. The torrent client therefore keeps no seed ratio or idle limit, and *Remove
 Completed* stays off in the \*arr apps.
 
-**Implementation moved to the [streaming stack overhaul](streaming-overhaul.md)**: the
-client moves from Transmission to qBittorrent, and qbit_manage applies this policy. That
-plan also covers checking that the hardlinks really work first.
+**Implementation moved to the [streaming stack overhaul](../archive/streaming-overhaul.md)**,
+done 2026-12-17: the client moved from Transmission to qBittorrent, and qbit_manage
+applies this policy, with a 14-day grace period for torrents whose media is gone. See
+[Streaming](../services/streaming.md#the-torrent-lifecycle).
 
 ---
 
@@ -475,8 +476,9 @@ Each step is independent and can be reverted. Ordered by space at stake, then by
    Then **Discord media after 6 months**: a weekly cleanup through the admin API, see
    [Synapse: bridged media](#synapse-bridged-media). *Done 2026-12-11: deployed and
    run (`compose/matrix/bridge-media-cleanup.nix`).*
-4. **Torrents**: see the [streaming stack overhaul](streaming-overhaul.md), phases 0 and 2.
-   *Deferred 2026-12-11: it is part of that plan's rework.*
+4. **Torrents**: see the [streaming stack overhaul](../archive/streaming-overhaul.md), phases 0 and 2.
+   *Done 2026-12-17, as part of that plan: qbit_manage removes torrents 14 days after
+   their media leaves the library.*
 5. **Garage lifecycle.** A new oneshot unit. *2026-12-11: `garage-lifecycle` in
    `compose/garage/default.nix` (90 days).*
 6. **Ingress Traefik logs to journald.** *2026-12-11: in `nix/modules/nixos/traefik.nix`,

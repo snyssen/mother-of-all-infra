@@ -1,12 +1,17 @@
 # Streaming stack overhaul — plan
 
-Status: **Tools evaluated 2026-12-10. Decided 2026-12-11: switch to qBittorrent, with
-qbit_manage and decluttarr, and no integrity tool. Phase 0 done: Lidarr no longer
-hardlinks music, the rest is unchanged. Phase 1 done. Phase 2 done 2026-12-17:
-qBittorrent live, decluttarr and qbit_manage removing for real after five days of
-preview. Phase 3 (Configarr) done 2026-12-12.** Grew out of the
-[data retention plan](retention.md#torrents), which hands its torrent policy over to
-this one.
+> [!WARNING]
+> **Obsolete — kept for history.** This plan is carried out and closed. It records why
+> the streaming stack is set up the way it is, as it was decided; the stack itself is
+> described in [Streaming](../services/streaming.md). Do not follow it as instructions.
+
+Status: **Closed 2026-12-18.** Tools evaluated 2026-12-10. Decided 2026-12-11: switch
+to qBittorrent, with qbit_manage and decluttarr, and no integrity tool. Phase 0 done:
+Lidarr no longer hardlinks music, the rest is unchanged. Phase 1 done. Phase 2 done
+2026-12-17: qBittorrent live, decluttarr and qbit_manage removing for real after five
+days of preview. Phase 3 (Configarr) done 2026-12-12. Phase 4 (Exportarr) dropped
+2026-12-18. Grew out of the [data retention plan](../plans/retention.md#torrents), which
+handed its torrent policy over to this one.
 
 ## Goal
 
@@ -29,9 +34,12 @@ And one goal in its own right:
 4. **Declarative configuration**, as for the rest of apps-01: settings in git, secrets
    from sops, nothing that only exists because it was clicked together in a UI.
 
-## Current state
+## Starting state
 
-| | Declarative today | Configured in the app's UI |
+As it was on 2026-12-10, before the overhaul. For the end state, see
+[below](#end-state).
+
+| | Declarative then | Configured in the app's UI |
 |---|---|---|
 | Download clients | Transmission's `settings.json` and SABnzbd's `sabnzbd.ini`, installed by `streaming-download-clients-config` (secrets from sops); the VPN (gluetun) and Transmission's peer port (`transmission-peer-port` timer) | Nothing |
 | \*arr apps (Sonarr 4, Radarr 7, Lidarr 3, Prowlarr 3, Bazarr 1.6) | Image, mounts, `PUID`/`PGID`, Traefik routes | **Everything else**: download clients, indexers, root folders, quality profiles, custom formats, naming, connections, API keys. Stored in each app's `config.xml` and SQLite database, backed up by `streaming-config`. |
@@ -44,6 +52,21 @@ Transmission (`/data/torrent`, qBittorrent's after
 following TRaSH Guides. One
 mount is what makes hardlinks possible. Whether they actually happen is
 [the first thing to check](#phase-0-checks-before-anything-else).
+
+### End state
+
+As of 2026-12-18:
+
+| | Declarative | Configured in the app's UI |
+|---|---|---|
+| Download clients | qBittorrent's `qBittorrent.conf` and `categories.json`, and SABnzbd's `sabnzbd.ini`, installed by `streaming-download-clients-config` (secrets from sops). gluetun sets qBittorrent's forwarded port (`qbittorrent-port.sh`); the `transmission-peer-port` timer is gone. | Nothing |
+| Download cleanup | decluttarr (`decluttarr-config.nix`) for stuck downloads, qbit_manage (`qbit-manage-config.nix`) for torrents whose media has left the library | Nothing |
+| Sonarr, Radarr, Lidarr, Prowlarr | API keys from sops (phase 1). Everything else through Configarr (`configarr-config.nix`), including profiles, naming, clients, indexers and notifications. | Lidarr's quality profiles and tag writing |
+| Bazarr, Jellyfin, Audiobookshelf, Pinchflat, Lidatube, Lidify, AudioMuse | Image, mounts, OIDC client on Authelia's side | App settings |
+| PeerTube | Mostly (`peertube.nix`) | |
+
+Goals 1, 2 and 4 are met for the download side. Goal 3 has its cause found and stopped
+(phase 0), with the damaged tracks fixed by hand as they come up.
 
 ## Tools evaluated
 
@@ -199,7 +222,7 @@ Two checks:
 - **Compare with the backups.** `music` is backed up on-site and off-site. A snapshot
   from before the cutover (`ar:location:music`, host `snyssen.be`) holding the same track
   at a larger size points to the migration, and the fix is a restore, not a re-download.
-  Do this **before** the [retention plan](retention.md#autorestic-snapshots) forgets
+  Do this **before** the [retention plan](../plans/retention.md#autorestic-snapshots) forgets
   the pre-cutover snapshots.
 - **Scan the music library once**: `flac -t` for FLAC, and a full decode
   (`ffmpeg -v error -i <file> -f null -`) for everything else, comparing the duration
@@ -369,7 +392,8 @@ no such variable, and nothing needs its key.
      disabled;
    - once Transmission's queue is empty: remove its torrents with their data (check
      private trackers' seed times first), then the container and
-     `transmission-peer-port`.
+     `transmission-peer-port`. (In the end, Transmission was removed outright; see
+     below.)
 
    Watch memory, throughput and the forwarded port for a week before going on.
 
@@ -482,8 +506,8 @@ no such variable, and nothing needs its key.
      music torrent (Lidarr copies), and the movies imported by hardlink had no limit.
      The leftovers listed under step 1 were cleared by hand, so nothing under
      `/data/torrent` was an orphan. *Deletes on* (`qbitManageDeletes = true`).
-   - **Still to see:** a season pack whose episodes leave the library one by one (see
-     below). No TV torrent had gone through by 12-17.
+   - **Season packs, checked 2026-12-18** in qbit_manage v5.0.0's source
+     (`CheckHardLinks.nohardlink` in `modules/util.py`): see the answer below.
 
 No global seed ratio or idle limit in qBittorrent, and *Remove Completed* stays **off**
 in the \*arr apps.
@@ -491,9 +515,11 @@ in the \*arr apps.
 Things to know:
 
 - Torrents added by hand fall outside the \*arr categories, so they are never touched.
-- A season pack whose episodes are deleted one by one: check in the dry run whether
-  qbit_manage tags it when *some* files lose their link or only when *all* do. Only the
-  latter fits the policy.
+- A season pack whose episodes are deleted one by one: does qbit_manage tag it when
+  *some* files lose their link, or only when *all* do? Only the latter fits the policy.
+  *Answered 2026-12-18, from v5.0.0's source: only when all do.* For a folder, it checks
+  every file at least 10 % the size of the largest, and stops at the first one still
+  linked.
 - If an \*arr app's recycle bin is set, deleted media keeps its link until the bin is
   emptied. Together with qbit_manage's own bin, that's two grace periods.
 - **A failed import looks exactly like deleted media**: no hardlink, so `noHL`. Phase 0
@@ -556,7 +582,7 @@ is easier with the \*arr settings in git, starting with the download clients.
   configured.
 - **Not covered by Configarr:** Lidarr's tag writing, which lives in its metadata
   provider settings. It stays on, set in the UI.
-- **No periodic run yet:** a timer that also reverts UI drift is easy to add later.
+- **No periodic run:** see the decision at the end of this phase.
 
 **Everything else, decided 2026-12-12:** as much as Configarr can manage, with the TRaSH
 Guides as the reference and a departure only where it's needed. Written and checked
@@ -623,6 +649,11 @@ the five unused defaults were deleted, and ntfy replaced Email in all four apps)
   all.
 
 ### Phase 4 (optional): Exportarr
+
+*Dropped 2026-12-18.* decluttarr clears the stuck queues, and the apps send their
+health issues to ntfy (phase 3), which leaves little for queue and health metrics to
+add. Its last release (v2.3.0, 2025-08) was also a risk. See
+[monitoring](#monitoring-optional) if it's ever wanted.
 
 ### Alternative: move to nixarr
 

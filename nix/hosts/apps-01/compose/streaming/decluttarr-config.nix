@@ -1,6 +1,6 @@
 { config, testRun }:
 # decluttarr's config: the jobs that clean stuck downloads out of the *arr queues
-# (docs/plans/streaming-overhaul.md, phase 2). JSON, which decluttarr reads as the YAML it
+# (docs/archive/streaming-overhaul.md, phase 2). JSON, which decluttarr reads as the YAML it
 # is. Rendered by sops (default.nix): it holds the apps' API keys.
 #
 # Options are those of v2.2.0, the pinned image. `main` has more (min_days_stalled, for

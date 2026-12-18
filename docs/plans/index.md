@@ -32,10 +32,6 @@ an obsolete banner.
 - **[Data retention](retention.md)** — inventory of every store that grows on its own
   (logs, metrics, recordings, caches, backups), what already has a retention policy, and
   the policy to add where none exists. Inventory done.
-- **[Streaming stack overhaul](streaming-overhaul.md)** — torrents removed once their
-  media leaves the library, stuck-download cleanup, the switch to qBittorrent (for
-  qbit_manage and decluttarr), and declarative
-  \*arr configuration (Configarr). Tools evaluated, qBittorrent chosen.
 - **[Recursive DNS on ingress](dns-recursion-ingress.md)** — replacing Technitium's
   Cloudflare forwarder (gone for Belgium on 2027-01-02) with Unbound recursing on the
   Gandi VPS, reached over DoT in the tailnet, so neither the ISP nor a public resolver

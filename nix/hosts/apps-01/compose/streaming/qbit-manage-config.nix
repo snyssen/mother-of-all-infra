@@ -1,5 +1,5 @@
 { deletes }:
-# qbit_manage's config: the torrent's life after import (docs/plans/streaming-overhaul.md,
+# qbit_manage's config: the torrent's life after import (docs/archive/streaming-overhaul.md,
 # phase 2). The policy, from the retention plan: seed while the media is in the library,
 # remove the torrent, with its data, once it isn't. JSON, which qbit_manage reads as the
 # YAML it is. No secret: qBittorrent lets localhost in without a login.

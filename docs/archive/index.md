@@ -12,6 +12,10 @@
 - **[Phase B — production cutover](apps-migration-phase-b.md)** — the runbook for the
   cutover itself (completed 2026-11-23): reinstalling the old box as `hypervisor-01`,
   importing production's data and switching over.
+- **[Streaming stack overhaul](streaming-overhaul.md)** — the switch from Transmission
+  to qBittorrent, decluttarr and qbit_manage for the torrent lifecycle, Configarr for
+  the \*arr settings, and the truncated-music investigation (closed 2026-12-18). The
+  stack as it is: [Streaming](../services/streaming.md).
 
 A plan from [Plans](../plans/index.md) that has been carried out lands here if its
 record is worth keeping; otherwise it is deleted.

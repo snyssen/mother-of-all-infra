@@ -1,6 +1,6 @@
 { config }:
 # Configarr's config: the *arr apps' settings that are declared here instead of being
-# clicked together in their UIs (docs/plans/streaming-overhaul.md, phase 3). JSON, which
+# clicked together in their UIs (docs/archive/streaming-overhaul.md, phase 3). JSON, which
 # Configarr reads as the YAML it is, so the sops placeholders can't break the syntax.
 # Rendered by sops (default.nix): it holds the apps' API keys, SABnzbd's, ntfy's token and
 # the indexers' keys.
