@@ -554,7 +554,15 @@ Deployed 2026-12-19 10:51:50 UTC.
       ready" (its Loki acquisition sources, Loki busy with the same deploy) and the
       container's restart brought it up 25 s later: seen before on 2026-12-11 and
       12-12, unrelated to this change, but each time the fail-closed `crowdsec-waf`
-      refuses public requests until CrowdSec is back.
+      refuses public requests until CrowdSec is back. Here Loki was recreated (new
+      image) at 10:51:14 and still not ready 21 s later. Fixed the same day:
+      `wait_for_ready: 5m` on every Loki source in `acquis.d/` (default 10 s); each
+      source waits in its own goroutine, so AppSec and the LAPI start regardless.
+- [x] Virtual patches block on federation: one probe, `GET /_matrix/federation/.env`
+      through ingress from a public address (10:57:02), got a 403. Two alerts, neither
+      with a decision: `vpatch-env-access` (in-band) and a CRS out-of-band one (`lfi:
+      5`), so CRS alerts from 7424 reach Loki. The ban half (two distinct patches in a
+      minute) was not run: from the home address it would ban it for 4 h.
 - [ ] Federation flows: `matrix-waf-observe` 200s, `social-waf-observe` 202s,
       `peertube-waf-observe` 204s, at the usual rates; no 403 from the WAF on them.
 - [ ] CRS alerts with `target_fqdn` `matrix`, `social` or `peertube` on federation paths
