@@ -1,7 +1,7 @@
 # NixOS 26.11 and Backrest 1.15 — plan
 
-Status: **In progress on branch `feat/nixos-26.11` (2026-12-19). Part 1 done, Part 2 not
-started, nothing deployed.** Backrest 1.15.1 reached the `nixos-26.11` channel through
+Status: **In progress on branch `feat/nixos-26.11` (2026-12-19). Parts 1 and 2 done and
+building; the secrets pre-flight check and the deploy remain.** Backrest 1.15.1 reached the `nixos-26.11` channel through
 the backport [nixpkgs#601399](https://github.com/NixOS/nixpkgs/pull/601399), merged
 2026-12-12.
 
@@ -212,6 +212,19 @@ stay on top either way. When one lands, consider having `service.nix` feed it in
 defining the unit.
 
 ### Changes
+
+Done on `feat/nixos-26.11` (2026-12-19). `just nix-build apps-01` passes, including the
+validation of step 6 (`config is valid`), and the rendered config holds only
+`${file:/run/secrets/...}` references. Where the code differs from the steps below:
+
+- **The config is served at `/etc/backrest/config.json`**, not as its store path.
+  `BACKREST_EXTERNAL_CONFIG` names that fixed path. With a store path in the service's
+  environment, every config change would change the unit, and NixOS would restart
+  Backrest instead of reloading it.
+- **The old `config.json` symlink is removed by a tmpfiles `r` rule**, not by hand.
+- **The host's own `restartTriggers` on `data/common.yaml` stays.** It restarts Backrest
+  when the secrets change. The rendered config only references them, so it no longer
+  changes with them, and it isn't confirmed when Backrest re-reads a referenced file.
 
 All in `nix/modules/nixos/backrest/`, mostly in `service.nix`:
 

@@ -26,13 +26,32 @@ progress: see [Workstation backups](#workstation-backups-blackfog).
 
 Backrest runs as a native NixOS systemd service, not a container: it needs broad read
 access across every stack's data regardless of which uid owns it. It is fully
-declarative — repositories and plans are Nix options rendered into Backrest's
-`config.json` through `sops.templates`, never clicked together in its UI.
+declarative. Repositories, plans and users are Nix options, rendered into a config
+Backrest reads in its *external config* mode (Backrest 1.15+):
+
+- **The config is read-only.** It is at `/etc/backrest/config.json`. Backrest never
+  writes to it, and its UI and API refuse config changes: repos, plans and users are
+  changed in Nix only. Backups, restores, checks, prunes, forgets and browsing snapshots
+  work in the UI as before, as does pausing a plan (until the next restart).
+- **It holds no secrets.** Passwords and keys are references, `${file:/run/secrets/...}`,
+  which Backrest reads itself. So the config lives in the Nix store, and the build checks
+  it with Backrest's own validator (`backrest --validate-config`). A config Backrest
+  would reject fails `just nix-build apps-01`. Because of the references, a secret value
+  must not contain a literal `${` (escape it as `$${`). Secrets from `just
+  sops-gen-secret` are alphanumeric; check any other with
+  `sops decrypt --extract '["backrest"]' nix/hosts/apps-01/data/common.yaml | grep -c '\${'`,
+  which prints only a count.
+- **A config change reloads Backrest, without a restart** (`SIGHUP`), so a deploy does
+  not interrupt a running backup. A new Backrest package still restarts it.
+- **Backrest's own state** is in `/var/lib/backrest/config/runtime.json`: its generated
+  multihost identity and a version counter. Once that file exists, Backrest refuses to
+  start without the external config. To go back to Backrest's normal mode, delete it
+  first.
 
 The module is split: `default.nix` holds the options, `service.nix` the service and
 rendered config, `restore.nix` the restore commands, `forget.nix` the bulk-forget
 commands, `scripts/` the shell they run, and `paths.nix` the couple of on-disk paths
-(Backrest's data directory and `config.json`) the service and the commands must agree on.
+(Backrest's data directory and config files) the service and the commands must agree on.
 `nix/hosts/apps-01/backrest.nix` is this host's actual repository and plan configuration.
 
 Reached at `https://backrest.${domain}` behind Authelia, and also directly on port 9898

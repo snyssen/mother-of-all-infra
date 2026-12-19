@@ -7,16 +7,15 @@
 # around restic. Split across:
 #
 #   default.nix  — the options describing repos, plans and users (this file)
-#   service.nix  — the systemd service and the config.json rendered from those options
+#   service.nix  — the systemd service and the declarative config rendered from those options
 #   restore.nix  — the restore commands generated from those same options
 #   forget.nix   — bulk "forget everything before <date>" commands, per repo side
 #   paths.nix    — the couple of on-disk paths service.nix and restore.nix must agree on
 #
 # Everything is declared here rather than through Backrest's own UI, so the repos and
-# plans in git are the source of truth. Backrest does rewrite config.json at runtime
-# (it injects its own multihost "sync" identity, for instance) — harmless, because a
-# redeploy restarts the service against a freshly rendered file, and the real data
-# lives in the restic repositories, never in this config.
+# plans in git are the source of truth. Backrest enforces it: it runs in its external
+# config mode, which treats the rendered config as read-only and disables config edits
+# in the UI. Backups, restores, checks and browsing snapshots still work there.
 let
   cfg = config.backrest;
 
@@ -98,18 +97,14 @@ let
         passwordHashSecret = lib.mkOption {
           type = lib.types.str;
           description = ''
-            sops secret path holding this user's password, in the exact encoding
-            Backrest's `passwordBcrypt` config field expects — which, despite the
-            name, is NOT a raw bcrypt hash string. Confirmed from Backrest's own
-            source (internal/auth/auth.go): it base64-decodes this field, then
-            bcrypt-compares the *decoded bytes* against the submitted password. So
-            the secret must be base64(bcrypt_hash_string), a double encoding, e.g.:
+            sops secret path holding this user's password hash, for Backrest's
+            `passwordBcrypt` field. Since Backrest 1.15 a raw bcrypt hash works:
 
-              mkpasswd --method=bcrypt --rounds=12 --stdin | base64 -w0
+              mkpasswd --method=bcrypt --rounds=12 --stdin
 
-            A raw `$2b$12$...` hash alone fails with "decode password: illegal
-            base64 data at input byte 0" (the leading `$` isn't valid base64) — the
-            exact, non-obvious mistake made (and fixed) building this module.
+            Backrest's older encoding, base64 of that hash
+            (`... | base64 -w0`), is still accepted; before 1.15 it was the only one,
+            and a raw `$2b$...` hash failed with "illegal base64 data".
           '';
         };
       };
