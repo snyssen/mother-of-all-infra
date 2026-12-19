@@ -1,11 +1,9 @@
 # NixOS 26.11 and Backrest 1.15 — plan
 
-Status: **Waiting on nixpkgs (2026-12-12).** The work is ready to start once Backrest
-1.15 reaches the `nixos-26.11` channel. NixOS 26.11 came out on 2026-12-03. Backrest
-1.15.1 is in nixpkgs `master` ([nixpkgs#600245](https://github.com/NixOS/nixpkgs/pull/600245),
-merged 2026-12-12). Its backport to 26.11,
-[nixpkgs#601399](https://github.com/NixOS/nixpkgs/pull/601399), is still open, so
-`nixos-26.11` still ships 1.14.1.
+Status: **In progress on branch `feat/nixos-26.11` (2026-12-19). Part 1 done, Part 2 not
+started, nothing deployed.** Backrest 1.15.1 reached the `nixos-26.11` channel through
+the backport [nixpkgs#601399](https://github.com/NixOS/nixpkgs/pull/601399), merged
+2026-12-12.
 
 ## Goal
 
@@ -32,7 +30,7 @@ What stays the same: the options and generated commands of `nix/modules/nixos/ba
 `stopUnits`) and apps-01's repos and plans in `nix/hosts/apps-01/backrest.nix`. Only how
 `service.nix` hands the config to Backrest changes.
 
-## Phase 0 — wait for Backrest 1.15 in `nixos-26.11`
+## Phase 0 — wait for Backrest 1.15 in `nixos-26.11` (done)
 
 ### The Renovate PR
 
@@ -48,14 +46,34 @@ July 2026, when `comin` came in:
   exactly that: `nixpkgs nixpkgs-unstable`.
 
 Fixed on 2026-12-12 with `comin.inputs.treefmt-nix.inputs.nixpkgs.follows = "nixpkgs"` in
-`flake.nix`. Expect the 26.11 PR shortly after that fix is merged.
+`flake.nix` (`66c11c74`). Since then the dependency dashboard shows
+`nixpkgs nixos-26.05 → nixos-26.11`, on its own branch `renovate/nixpkgs-26.x` and not in
+the non-major group. But that update is listed as *errored* ("update failure"), and the
+branch was never pushed. Part 1 was therefore done by hand.
 
-- **Not before 1.15 is in.** Leave the PR open until the backport has reached the
-  channel (below).
-- **It may come inside the non-major group.** 26.05 → 26.11 is not a major bump, so under
-  `group:allNonMajor` it may land in the routine "update all non-major dependencies" PR
-  rather than a PR of its own. If it does, take it out of that group, for instance with a
-  `packageRules` entry for the three inputs, so the routine group stays mergeable.
+Renovate's log (run of 2026-12-19) explains it. The nix manager edits `flake.nix`, then
+checks its edit by re-reading the input's ref, and it reads refs from `flake.lock`, which
+it has not touched. So it finds `nixos-26.05` again (`"Value is not updated"`) and gives
+up, for every release bump. This is a known bug, fixed by the still-open
+[renovatebot#45258](https://github.com/renovatebot/renovate/pull/45258). The nix manager
+also extracts home-manager and stylix with no version at all, only as lock pins, so it
+would never have moved them.
+
+Worked around in `renovate.json5` the way tag refs already are:
+
+- A regex custom manager, "NixOS release branch refs", matches `nixos-YY.MM` and
+  `release-YY.MM` refs of GitHub inputs. It uses the `git-refs` datasource and
+  `nixpkgs` versioning.
+- Its edits to `flake.nix` pass Renovate's check, and the `renovate-relock` workflow
+  commits the relocked `flake.lock`.
+- A `packageRules` group, "NixOS release", keeps the three inputs in one PR, with no
+  automerge.
+- The nix manager's own release bump for nixpkgs is disabled. Its lock file maintenance
+  is unaffected.
+
+The config passes `renovate-config-validator --strict`. It can only be tested end to end
+at the next release, 27.05. Until then, check that the dependency dashboard lists the
+three inputs under the regex manager.
 
 ### When 1.15 reaches `nixos-26.11`
 
@@ -75,11 +93,11 @@ lists every branch and channel the merged commit has reached. Ready when it show
 nix eval --raw .#nixosConfigurations.apps-01.pkgs.backrest.version   # 1.15.1 or later
 ```
 
-## Part 1 — NixOS 26.11
+## Part 1 — NixOS 26.11 (done, not deployed)
 
-Assessed on 2026-12-12: all nine hosts evaluated against `nixos-26.11` plus home-manager
-and stylix `release-26.11`, in a scratch copy of the repo, without touching our lock
-file.
+Done on `feat/nixos-26.11` (2026-12-19). Locked to `nixos-26.11` at `d33083e70a19`
+(2026-12-17), home-manager `release-26.11` at `5d530c2d34fb` and stylix `release-26.11` at
+`c8a6be49c059`. All nine hosts evaluate. apps-01 gets Backrest 1.15.1 and restic 0.20.0.
 
 ### Changes
 
@@ -123,7 +141,9 @@ version. The repository format is unchanged.
 Checked against the `v1.15.0` tag: `internal/env/environment.go` and
 `docs/src/cookbooks/declarative-config.md`. Note that PR #1465, which the release notes
 link to, names the variable `BACKREST_EXTERNAL_CONFIG_PATH`. The code that shipped uses
-`BACKREST_EXTERNAL_CONFIG`. Recheck against the 1.15.1 changelog before starting.
+`BACKREST_EXTERNAL_CONFIG`. 1.15.1 (what 26.11 ships) keeps the same variable. It only
+fixes a startup crash with cron schedules on `CLOCK_LAST_RUN_TIME`; ours use
+`CLOCK_LOCAL`.
 
 - **`BACKREST_EXTERNAL_CONFIG`** (or `--external-config <file>`): path to an
   authoritative JSON file. Backrest never writes to it.
@@ -222,9 +242,9 @@ All in `nix/modules/nixos/backrest/`, mostly in `service.nix`:
    `backrest --validate-config --external-config <file>`, and make the host depend on it,
    e.g. through a `system.checks` entry, so `nix build` fails on a config Backrest would
    reject. Without this check, an invalid file loaded by `SIGHUP` is only logged, and the
-   old config keeps running unnoticed. To confirm: that it runs in the build sandbox
-   without the `/run/secrets` files existing. The docs say so for `${file:...}`
-   references, but only spell it out for `sync.identity`.
+   old config keeps running unnoticed. It should work in the build sandbox: in 1.15.1's
+   source, offline validation parses the file and checks that `${...}` references are
+   well formed, but doesn't read the referenced files. The first build confirms it.
 7. **Clean up the documentation:**
    - Remove the "Backrest rewrites config.json" comments in `default.nix` and
      `service.nix`.
@@ -296,10 +316,8 @@ oplog in the data directory is kept.
 
 ## Open questions
 
-- **Validation in the sandbox.** Does `--validate-config` accept `${file:...}` paths
-  that don't exist at build time, for every field and not just `sync.identity`?
 - **Old config on first start.** On the first external-mode start, does Backrest copy
   anything from an existing full `config.json`? Pointing `BACKREST_CONFIG` at a fresh
   path avoids the question.
-- **How Renovate groups the 26.11 PR.** Its own PR or inside the non-major group (see
-  Phase 0).
+- **Renovate's NixOS release workaround.** Untested end to end until 27.05. Once
+  renovatebot#45258 is released, the custom manager and the two `packageRules` can go.
