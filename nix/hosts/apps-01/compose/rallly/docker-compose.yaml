@@ -4,7 +4,7 @@
 # Stateless container: polls, users and sessions all live in its `rallly` database.
 services:
   rallly:
-    image: lukevella/rallly:4.17.3@sha256:2cceadbfb1f6230ae90dcdbbe34e7f7cb38bdb0791f02c266ea4b807dde5d0b9
+    image: lukevella/rallly:4.18.0@sha256:bd50a353f0f2a568c7e19ac36724d0b6e26268f51186f01fd890a1a094d0e081
     restart: unless-stopped
     networks:
       - db
