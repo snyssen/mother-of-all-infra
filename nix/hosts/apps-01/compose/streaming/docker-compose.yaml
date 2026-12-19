@@ -49,7 +49,7 @@ services:
   # before every start by streaming-download-clients-config (default.nix); gluetun
   # sets its listening port (qbittorrent-port.sh).
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:5.3.1@sha256:f9ce3b344bcbb2b5921392879a2a8347fe03b52ee4c66fbe35ef5bc526545a5c
+    image: lscr.io/linuxserver/qbittorrent:5.3.1@sha256:28815c59056685ecaa8a5daa56c632912093f834268f29763bb51c48600167fc
     restart: unless-stopped
     network_mode: service:vpn
     environment:
@@ -84,7 +84,7 @@ services:
       - vpn
 
   sonarr:
-    image: lscr.io/linuxserver/sonarr:4.0.20@sha256:b1741c12b620ed9345bafd5b0266c28ac8c44b46a3ee8548ab0f15c501d54156
+    image: lscr.io/linuxserver/sonarr:4.0.20@sha256:cc6192b35a9e29b784f7ea5f5d0aed048efbecc31289283c502814c51cb56ec7
     restart: unless-stopped
     environment:
       - PUID=33
@@ -100,7 +100,7 @@ services:
       - vpn
 
   radarr:
-    image: lscr.io/linuxserver/radarr:7.0.3@sha256:aadd795db4c32fd8a94afce373491d37e8030a1c876b845b5eb37f18e79b9bda
+    image: lscr.io/linuxserver/radarr:7.0.3@sha256:07d984c203ea7f124d7382cf8155b3a84737f2d7877447259c9d20b69702d994
     restart: unless-stopped
     environment:
       - PUID=33
@@ -115,7 +115,7 @@ services:
       - vpn
 
   lidarr:
-    image: lscr.io/linuxserver/lidarr:3.1.6@sha256:d5d36bde027db0f0a220998405133b91f2e0bb72126a581677457c05a251d6e4
+    image: lscr.io/linuxserver/lidarr:3.1.6@sha256:840da67c4cb3994238e3d05002851a0ff8f311eb0a37e622720b1e909ee987c9
     restart: unless-stopped
     environment:
       - PUID=33
@@ -130,7 +130,7 @@ services:
       - vpn
 
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:3.1.0@sha256:425932f2e287921add8ce5378730de5120e4375f697006d948f1cd6abc209f67
+    image: lscr.io/linuxserver/prowlarr:3.1.0@sha256:1aa1afd6c10534389d0659d61108d9a5a983dff0e7e03e39c93b53a64c2df0e0
     restart: unless-stopped
     environment:
       - PUID=33
@@ -240,7 +240,7 @@ services:
       - peertube_redis
 
   peertube_redis:
-    image: redis:8-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     restart: unless-stopped
     networks:
       - peertube_internal
@@ -248,7 +248,7 @@ services:
       - /var/lib/app-data/peertube/redis:/data
 
   audiomuse_redis:
-    image: redis:8-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     restart: unless-stopped
     networks:
       - audiomuse_internal
