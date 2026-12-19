@@ -43,6 +43,42 @@
       "matchPackageNames": "lscr.io/linuxserver/qbittorrent",
       "allowedVersions": "<14"
     },
+    // postgres-backup-local's tag is the Postgres major of the one database it dumps,
+    // so its major bumps follow that database, stack by stack, not across stacks at
+    // once. Where Renovate can bump the database too, both go in one PR per stack. The
+    // backup image is usually tagged a week or more after Postgres, so a PR can show up
+    // with only the database in it: wait for the backup bump before merging, because an
+    // older pg_dump refuses to dump a newer server.
+    {
+      "matchFileNames": ["nix/hosts/apps-01/compose/databases/docker-compose.yaml"],
+      "matchPackageNames": ["postgres", "prodrigestivill/postgres-backup-local"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "Postgres major (databases)",
+      "prBodyNotes": [
+        "Merge only once both `postgres` and `prodrigestivill/postgres-backup-local` are in this PR, and with a dump/restore plan for the major upgrade."
+      ]
+    },
+    // Immich and dawarich: Renovate cannot bump their database across majors. The
+    // extension versions in the tag (16-vectorchord0.4.3-pgvectors0.2.0,
+    // 17-3.5-alpine) are read as a fixed suffix, so a tag with newer ones is never
+    // offered. A group would hold only the backup bump, so these are done by hand:
+    // database and backup tag together (for Immich, following its release notes).
+    {
+      "matchFileNames": [
+        "nix/hosts/apps-01/compose/immich/docker-compose.yaml",
+        "nix/hosts/apps-01/compose/dawarich/docker-compose.yaml"
+      ],
+      "matchPackageNames": ["prodrigestivill/postgres-backup-local"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "matchPackageNames": ["ghcr.io/immich-app/immich-server", "ghcr.io/immich-app/immich-machine-learning"],
+      "matchUpdateTypes": ["major"],
+      "prBodyNotes": [
+        "Check the release notes for a recommended `ghcr.io/immich-app/postgres` tag. Renovate does not bump it. If its Postgres major changes, move the `backup` service's `prodrigestivill/postgres-backup-local` tag to the same major in this PR."
+      ]
+    },
     // OWASP CRS for CrowdSec AppSec (see the crowdsec-crs datasource below): out of the
     // non-major group and never automerged. A CRS bump can rename the rule IDs and
     // variables our exclusions target, so each one gets its own PR and a look.
