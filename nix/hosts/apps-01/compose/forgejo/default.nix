@@ -165,9 +165,21 @@ in
     after = [ "compose-forgejo.service" ];
     requires = [ "compose-forgejo.service" ];
     wantedBy = [ "multi-user.target" ];
+    # Retried, because a deploy that restarts Authelia along with Forgejo races it:
+    # setting up the auth source fetches Authelia's discovery URL, which returns 502
+    # until Authelia is back (seen on the NixOS 26.11 switch, where it was ~10 s).
+    # Every step above is idempotent, so running the script again is harmless.
+    # 6 attempts, 20 s apart, fit well inside the 10-minute window, so the start
+    # limit never cuts the retries short.
+    unitConfig = {
+      StartLimitIntervalSec = 600;
+      StartLimitBurst = 6;
+    };
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
+      Restart = "on-failure";
+      RestartSec = 20;
       # Compose interpolates the whole file on every command, so without the stack's
       # variables it warns about each one (see forgejo-gickup, where it is fatal).
       EnvironmentFile = config.sops.templates."compose-forgejo.env".path;
