@@ -1,6 +1,6 @@
 name: Relock flake inputs on Renovate branches
-# Renovate's regex manager bumps version tags in flake.nix (see customManagers in
-# renovate.json5), but the hosted Renovate app cannot run `nix flake update`, so its PRs
+# Renovate's regex managers bump version tags and NixOS release branches in flake.nix
+# (see customManagers in renovate.json5), but the hosted Renovate app cannot run `nix flake update`, so its PRs
 # leave flake.lock behind. argunix evaluates in pure mode, which refuses to re-lock a
 # changed input ("cannot update unlocked flake input ... in pure mode"), so those PRs
 # fail until the lock follows. This job does that: `nix flake lock` only re-locks

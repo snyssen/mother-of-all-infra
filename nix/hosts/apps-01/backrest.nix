@@ -131,9 +131,10 @@ in
     "backrest/users/snyssen/password_hash".sopsFile = ./data/common.yaml;
   };
 
-  # Restart when the repository passwords change. The rendered config's own trigger is
-  # declared by the module (nix/modules/nixos/backrest/service.nix); this adds the file
-  # those passwords come from, which only the host knows.
+  # Restart when the repository passwords change. The rendered config only references
+  # the secret files (`${file:...}`), so it does not change with them; this watches the
+  # sops file they come from, which only the host knows. Config changes themselves
+  # reload Backrest instead (nix/modules/nixos/backrest/service.nix).
   systemd.services.backrest.restartTriggers = [ ./data/common.yaml ];
 
   backrest = {

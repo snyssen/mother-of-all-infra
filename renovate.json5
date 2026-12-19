@@ -89,6 +89,28 @@
       "prBodyNotes": [
         "Before merging: check the CRS exclusions against the new version's rule IDs and variables (docs/plans/crowdsec-appsec.md, Phase 4)."
       ]
+    },
+    // NixOS release bumps (nixos-26.05 -> nixos-26.11 and the matching release-YY.MM
+    // branches) come from the "NixOS release branch refs" custom manager below, not the
+    // nix manager. The nix manager reads an input's ref from flake.lock, so after
+    // editing flake.nix it re-reads the unchanged lock, sees the old ref ("Value is not
+    // updated") and fails every time. Upstream fix pending: renovatebot PR #45258.
+    // Lock file maintenance is a separate update type and stays on.
+    {
+      "matchManagers": ["nix"],
+      "matchDepNames": ["nixpkgs"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    // nixpkgs, home-manager and stylix must move to a new release together.
+    {
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["git-refs"],
+      "groupName": "NixOS release",
+      "automerge": false,
+      "prBodyNotes": [
+        "A new NixOS release: check that nixpkgs, home-manager and stylix are all in this PR (home-manager and stylix cut their release branches a little after nixpkgs), read the release notes' backward incompatibilities, and build every host before merging."
+      ]
     }
   ],
   "customDatasources": {
@@ -112,8 +134,8 @@
     // works from flake.lock: it re-locks the commit behind the ref already written in
     // flake.nix but never moves the ref itself to a newer tag (upstream: renovatebot
     // PRs #45000/#45258), so crowdsec-bouncer-traefik-plugin sat on v1.7.1 through
-    // three releases. Branch refs (nixos-26.05, release-26.05) do not match and stay
-    // with the nix manager.
+    // three releases. Branch refs (nixos-26.05, release-26.05) have their own manager
+    // below.
     //
     // These bumps change flake.nix only: the hosted app cannot run `nix flake update`,
     // and argunix evaluates in pure mode, which refuses to re-lock a changed input. The
@@ -127,6 +149,22 @@
         "url = \"github:(?<depName>[^/\"]+/[^/\"]+)/(?<currentValue>v?\\d+\\.\\d+\\.\\d+)\""
       ],
       "datasourceTemplate": "github-tags"
+    },
+    // NixOS release branch refs in flake inputs: nixpkgs' nixos-YY.MM, and the
+    // release-YY.MM branches of home-manager and stylix. Stands in for the nix manager,
+    // which detects these bumps but cannot apply them (see the packageRules above).
+    // Like the tag manager, it changes flake.nix only, and the renovate-relock workflow
+    // commits the relocked flake.lock. nixos-unstable has no YY.MM, so it never matches.
+    {
+      "customType": "regex",
+      "description": "NixOS release branch refs of GitHub flake inputs",
+      "managerFilePatterns": ["/(^|/)flake\\.nix$/"],
+      "matchStrings": [
+        "url = \"github:(?<depName>[^/\"]+/[^/\"]+)/(?<currentValue>(?:nixos|release)-\\d{2}\\.\\d{2})\""
+      ],
+      "packageNameTemplate": "https://github.com/{{{depName}}}",
+      "datasourceTemplate": "git-refs",
+      "versioningTemplate": "nixpkgs"
     },
     // OWASP CRS version in apps-01's CrowdSec stack: the COLLECTIONS entry and the
     // AppSec acquisition files (crowdsecurity/crs-4.31, and later crs-4.31-inband). All
