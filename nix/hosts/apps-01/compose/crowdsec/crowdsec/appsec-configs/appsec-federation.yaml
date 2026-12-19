@@ -1,0 +1,22 @@
+# Listed last on the federation listener (acquis.d/appsec-federation.yaml). Carries no
+# rules of its own: crowdsecurity/appsec-default (virtual patches, in-band) and
+# crowdsecurity/crs-4.31 (OWASP CRS, out-of-band), listed before it, do.
+# See Phase 3c in docs/plans/crowdsec-appsec.md.
+#
+# - default_remediation: ban. With several configs on a listener, the last declared one
+#   sets it, so it is spelled out here: a virtual-patch match gets a 403 (Phase 3c,
+#   2026-12-19; observe-only with `allow` from 2026-12-04).
+# - CancelEvent() on out-of-band matches only. An out-of-band match then raises no
+#   event, so it never reaches a scenario: neither crowdsec-appsec-outofband (CRS)
+#   nor anything counting experimental-no-user-agent (~40 federation requests a day
+#   with no User-Agent) can ban a remote server. CRS's own SendAlert() is a separate
+#   flag (SendAlert vs SendEvent in CrowdSec's appsec runner), so its alerts still
+#   reach the LAPI and Loki for the review.
+#   In-band virtual-patch matches keep their event and alert, and feed appsec-vpatch
+#   like on the enforced routes.
+name: snyssen/appsec-federation
+default_remediation: ban
+on_match:
+  - filter: IsOutBand == true
+    apply:
+      - CancelEvent()

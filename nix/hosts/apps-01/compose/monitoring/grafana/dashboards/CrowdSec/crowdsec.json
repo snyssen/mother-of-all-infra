@@ -597,7 +597,7 @@
       "type": "table",
       "title": "Rule hits by rule (selected range)",
       "id": 10,
-      "description": "Per listener: 0.0.0.0:7423/ is ingress's enforced routes (in-band hits were blocked), 0.0.0.0:7424/observe the federation routes (observe-only, nothing blocked). Classify each one as attack or false positive: see docs/plans/crowdsec-appsec.md.",
+      "description": "Per listener: 0.0.0.0:7423/ is ingress's enforced routes (in-band hits were blocked), 0.0.0.0:7424/observe the federation routes (virtual patches blocked since 2026-12-19, CRS out-of-band only). Classify each one as attack or false positive: see docs/plans/crowdsec-appsec.md.",
       "datasource": {
         "type": "prometheus",
         "uid": "Lxg23YOVk"

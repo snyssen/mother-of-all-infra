@@ -14,10 +14,10 @@ services:
       - ./crowdsec/acquis.d:/etc/crowdsec/acquis.d:ro
       - ./crowdsec/self-whitelist.yaml:/etc/crowdsec/parsers/s02-enrich/self-whitelist.yaml:ro
       - ./crowdsec/binary-cache-whitelist.yaml:/etc/crowdsec/parsers/s02-enrich/binary-cache-whitelist.yaml:ro
-      # Ingress AppSec (docs/plans/crowdsec-appsec.md): the observe-only config used by
-      # the federation listener (acquis.d/appsec-federation.yaml), and the simulation
-      # that keeps AppSec matches from turning into bans (Phase 3b, and CRS in Phase 4).
-      - ./crowdsec/appsec-configs/appsec-observe.yaml:/etc/crowdsec/appsec-configs/appsec-observe.yaml:ro
+      # Ingress AppSec (docs/plans/crowdsec-appsec.md): the config listed last on the
+      # federation listener (acquis.d/appsec-federation.yaml, Phase 3c), and the
+      # simulation that keeps CRS matches from turning into bans (Phase 4).
+      - ./crowdsec/appsec-configs/appsec-federation.yaml:/etc/crowdsec/appsec-configs/appsec-federation.yaml:ro
       - ./crowdsec/simulation.yaml:/etc/crowdsec/simulation.yaml:ro
       # Our CRS plugin (exclusions and scoping, Phase 4). Nested inside the data volume
       # below, next to the hub-installed plugins (crs-plugins/nextcloud/, …).

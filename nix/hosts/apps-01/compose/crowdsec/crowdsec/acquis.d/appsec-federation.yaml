@@ -1,19 +1,27 @@
 # AppSec (WAF) listener for ingress's federation routes (Matrix federation, the
-# ActivityPub inboxes of Sharkey and PeerTube): observe-only, see
+# ActivityPub inboxes of Sharkey and PeerTube), see Phase 3c in
 # docs/plans/crowdsec-appsec.md. Ingress's crowdsec-waf-observe middleware reaches it
 # at https://appsec.snyssen.be/observe, routed here by the crowdsec-appsec-observe
-# router in ../../default.nix.
+# router in ../../default.nix. The "observe" names date from 3a and were kept so that
+# the router names, dashboards and alert rules stay as they are.
 #
-# A listener of its own, separate from the enforced one on 7423 (appsec-ingress.yaml),
-# because a listener has a single remediation. snyssen/appsec-observe, listed last,
-# sets it to `allow` and cancels the events that would turn a match into a ban: a false
-# positive on federation must not get a remote server's IP banned at the firewall.
-# Matches still show per rule in cs_appsec_rule_hits{appsec_engine="0.0.0.0:7424/observe"}.
+# A listener of its own, separate from the enforced one on 7423 (appsec-ingress.yaml):
+# - virtual patches (appsec-default) block in-band, as on 7423, since 2026-12-19;
+# - OWASP CRS (crs-4.31) runs out-of-band only, in detection, reviewed on its own
+#   (federation bodies are user-written HTML and Matrix events, the worst case for
+#   CRS); 7423's CRS will block in-band one day, this one does not follow;
+# - snyssen/appsec-federation, listed last, keeps out-of-band matches away from the
+#   scenarios, so CRS and no-User-Agent matches never ban a remote server.
+# Ingress's middleware fails open: federation never depends on AppSec being up.
+# Matches show per rule in cs_appsec_rule_hits{appsec_engine="0.0.0.0:7424/observe"},
+# and CRS alerts in Loki ({job="crowdsec-alerts"}, target_fqdn matrix / social /
+# peertube).
 source: appsec
 listen_addr: 0.0.0.0:7424
 path: /observe
 appsec_configs:
   - crowdsecurity/appsec-default
-  - snyssen/appsec-observe
+  - crowdsecurity/crs-4.31
+  - snyssen/appsec-federation
 labels:
   type: appsec

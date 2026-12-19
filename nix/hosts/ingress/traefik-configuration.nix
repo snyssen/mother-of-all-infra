@@ -12,11 +12,13 @@ let
   # Public routers that skip CrowdSec AppSec (the crowdsec-waf middleware) entirely.
   # Give the reason next to each one.
   wafExempt = [ ];
-  # Paths checked in observe mode only, on an otherwise enforced router: a second
-  # router per entry, same service, with crowdsec-waf-observe instead of crowdsec-waf.
-  # All server-to-server federation, where a false positive silently breaks federation
-  # instead of showing anyone an error. Observed since 2026-12-04 (Phase 3a of
-  # docs/plans/crowdsec-appsec.md); enforce per path once its data is clean.
+  # Federation paths, on an otherwise enforced router: a second router per entry, same
+  # service, with crowdsec-waf-observe instead of crowdsec-waf. All server-to-server
+  # federation, where a false positive silently breaks federation instead of showing
+  # anyone an error, so they get their own AppSec listener on apps-01: observe-only
+  # from 2026-12-04 (Phase 3a of docs/plans/crowdsec-appsec.md), blocking virtual
+  # patches since 2026-12-19 (3c), OWASP CRS in detection only. The "observe" names
+  # are kept from 3a.
   wafObservePaths = {
     # Synapse federation and server keys. The client API stays covered.
     matrix = "PathPrefix(`/_matrix/federation`) || PathPrefix(`/_matrix/key`)";
@@ -166,9 +168,10 @@ in
         crowdsecAppsecFailureBlock = true;
         crowdsecAppsecUnreachableBlock = true;
       };
-      # The federation paths (wafObservePaths): checked against the observe-only
-      # listener on 7424, which never blocks. Fails open, so federation never depends
-      # on AppSec being up.
+      # The federation paths (wafObservePaths): checked against apps-01's federation
+      # listener on 7424, which blocks virtual-patch matches (a 403 with a decision is
+      # acted on whatever FailureBlock says) but not CRS. Fails open on errors and
+      # outages, so federation never depends on AppSec being up.
       crowdsec-waf-observe.plugin.crowdsec-bouncer = crowdsecWafCommon // {
         # The crowdsec-appsec-observe router on apps-01, same host.
         crowdsecAppsecPath = "/observe";

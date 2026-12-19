@@ -7,7 +7,8 @@ review (step 2) from 2026-12-19. 3b's `CancelEvent()` check passed 2026-12-10; t
 alert history is capped at 5000, which CRS fills in hours, so alerts now go to Loki;
 3b's bans and the first two CRS exclusions written the same day (Phase 4 step 1
 findings and changes). Bans live since 2026-12-10 13:01 UTC. Step 2 started 2026-12-19
-with a third exclusion (CalDAV/CardDAV on Nextcloud); 3c not started yet.
+with a third exclusion (CalDAV/CardDAV on Nextcloud). 3c reviewed 2026-12-19: federation
+clean; virtual patches block there and CRS detection starts (review from 2027-01-16).
 Phase 1 ran from 2026-11-27 13:50;
 Phase 2 was cut to one week (see its notes). Plugin v1.8.2 on ingress since
 2026-12-04 07:17 UTC (connection reuse, see the latency note in Phase 2).
@@ -461,6 +462,109 @@ expect generic XSS rules to need exceptions. Per path, either move it to the enf
 `crowdsec-waf` (with any `on_match` exceptions in a `snyssen/` config on 7423), or
 keep it observed with the reason next to it.
 
+#### Review (2026-12-19, 15 days of 3a: 2026-12-04 07:46 → 12-19)
+
+- **Volume:** ~1.18 M requests inspected on `7424/observe`. Per router on ingress:
+  `matrix-waf-observe` ~807 k (200s, plus 499/504 from slow remote servers),
+  `social-waf-observe` ~290 k (202s; ~8 k 401s from Sharkey rejecting signatures),
+  `peertube-waf-observe` ~91 k (204s). All backend statuses, none from the WAF.
+- **In-band (virtual patches): no match in 15 days**, beyond the two probes of 3b's
+  `CancelEvent()` test (2026-12-10 12:17: one `vpatch-env-access`, one
+  `vpatch-git-config`). `cs_appsec_rule_hits` series exist for those two only, and only
+  until the 13:01 restart that day. So no false positive, and no attack either:
+  scanners do not probe the federation paths (they hit `/`, `/.env`, … which the
+  enforced routers catch).
+- **Out-of-band:** `experimental-no-user-agent` only, 595 matches (~40 a day). It never
+  blocks. Who sends them is not visible: `CancelEvent()` drops their alerts and
+  ingress's access log keeps no headers. Likely federation software that sends no
+  `User-Agent`.
+- The XSS false positives expected on ActivityPub bodies did not come: `appsec-default`
+  has no generic XSS rule. They are a CRS concern, which 7424 does not run.
+
+What enforcing has to keep in mind:
+
+- **Not onto `crowdsec-waf` / 7423 as is.** 7423 runs CRS (Phase 4), out-of-band now
+  and in-band after step 3: ActivityPub and Matrix bodies would land in exactly the
+  CRS review this phase avoided. Enforcing means 7424 blocks for itself, still
+  without CRS.
+- **No-user-agent matches must stay away from the scenarios.** Without
+  `CancelEvent()` they would feed `crowdsec-appsec-outofband`, which bans after 5
+  matches in a burst once Phase 4 step 3 takes it out of simulation: a remote server
+  with no `User-Agent` delivering a batch would be banned at the firewall.
+- **Fail-open stays.** A fail-closed `crowdsec-waf-observe` would refuse federation for
+  every AppSec hiccup (the few seconds of each CrowdSec restart, at least). Remote
+  servers retry, but nothing gained justifies it: the virtual patches see no traffic
+  here.
+
+#### Decided 2026-12-19: block virtual patches, detect with CRS
+
+Virtual patches block on the federation paths now. CRS is not ruled out there, only
+unobserved: it starts in detection on 7424 at the same time, for a longer review than
+the main routes had (federation false positives are silent, and its traffic swings
+with what the fediverse and Matrix rooms are doing), then a decision per path.
+
+apps-01 (`compose/crowdsec/`):
+
+1. `appsec-configs/appsec-observe.yaml` → `appsec-federation.yaml`
+   (`snyssen/appsec-federation`, mount renamed in `docker-compose.yaml`):
+   `default_remediation: ban`, and `CancelEvent()` only under `filter: IsOutBand ==
+   true`. Checked in CrowdSec v1.8.2's source: `SendEvent` and `SendAlert` are separate
+   flags; an out-of-band match starts with no alert and an event, CRS's `on_match` turns
+   the alert on, `CancelEvent()` turns the event off. So CRS alerts reach the LAPI and
+   Loki, and no out-of-band match (CRS, `experimental-no-user-agent`) reaches a
+   scenario. In-band matches keep both and feed `appsec-vpatch`.
+2. `acquis.d/appsec-federation.yaml`: `appsec-default`, `crowdsecurity/crs-4.31`,
+   `snyssen/appsec-federation`. Under `acquis.d/`, so Renovate's CRS bumps cover it.
+3. `crs-plugins/snyssen/snyssen-before.conf`, two exclusions for false positives
+   certain on federation, found by replaying federation-shaped requests (Mastodon,
+   Misskey and PeerTube activities, Synapse transactions, key and profile queries,
+   backfill) through the real CRS 4.31 in Coraza v3.3, loaded like `crs-4.31` does:
+   - 9900060: `PUT` and `DELETE` allowed on `/_matrix/` on `matrix` (CRS allows GET,
+     HEAD, POST, OPTIONS: `911100` on every federation transaction, most of the ~54 k
+     federation requests a day). Through CRS's plugin list variable
+     (`tx.plugin_allowed_methods_<id>`).
+   - 9900050: `920470` off for `application/ld+json;
+     profile="https://www.w3.org/ns/activitystreams"` on `social` and `peertube`. CRS
+     already accepts and JSON-parses every `application/*+json` (901370); only the
+     `profile` parameter was refused.
+   After both, the sample deliveries score 0 except where the content itself matches
+   (below), Synapse's requests score 0, `PUT` elsewhere and other `profile` values
+   still match, and XSS and SQLi payloads in an inbox body still score 15-30.
+4. Dashboard: the rule-hits panel's description no longer says "observe-only".
+
+ingress: comments only (`traefik-configuration.nix`); `crowdsec-waf-observe` keeps
+failing open. Checked in the pinned plugin: a 403 carrying a decision blocks whatever
+`crowdsecAppsecFailureBlock` says, which only covers other statuses. The `observe`
+names (routers, `/observe`, `7424/observe` in metrics) stay, so the dashboard, alert
+rules and their tests are unchanged.
+
+Expected from the replay, to confirm in the alerts: Misskey and Sharkey posts carry MFM
+markup (`$[x2 …]`), which `932130` (Unix shell expression) reads as a shell expression,
+in `content`, `_misskey_content` and `source.content`. Code, paths and shell commands
+quoted in posts and messages will match RCE and LFI rules too.
+
+Check after deploy:
+
+- [ ] CrowdSec's log: `Appsec listening on 0.0.0.0:7424` with CRS's out-of-band rules
+      loaded (`Loaded 3 outofband rules`, as on 7423), no hook or config error.
+- [ ] Federation flows: `matrix-waf-observe` 200s, `social-waf-observe` 202s,
+      `peertube-waf-observe` 204s, at the usual rates; no 403 from the WAF on them.
+- [ ] CRS alerts with `target_fqdn` `matrix`, `social` or `peertube` on federation paths
+      appear in Loki, and none carries a decision; `cs_active_decisions` gains nothing
+      from them.
+- [ ] No `911100` on `/_matrix/federation/`, no `920470` on inbox deliveries.
+- [ ] CrowdSec's CPU and memory, the LAPI's response time and Loki's ingestion with
+      CRS on ~80 k more requests a day.
+- [ ] A virtual-patch probe on a federation path from a public address gets a 403
+      (`curl --resolve matrix.snyssen.be:443:<ingress> …/_matrix/federation/.env`), and
+      two distinct ones within a minute get that address banned.
+
+Review from 2027-01-16 (4 weeks), per path like Phase 4 step 2: Matrix federation,
+Sharkey inboxes, PeerTube inboxes. Exclusions on fixed JSON keys work in Coraza
+(`json.object.content`); Matrix's events sit under indexed keys
+(`json.pdus.0.content.formatted_body`), so a path that would need too many exclusions
+keeps CRS out-of-band for good, with the reason written here.
+
 ## Phase 4 — OWASP CRS (written 2026-12-05)
 
 `appsec-default` covers known CVEs (`vpatch-*`) and a few generic probes. The OWASP Core
@@ -495,9 +599,10 @@ automerged. Before merging one, re-check the exclusions: rule IDs and variables 
 change between CRS versions. The hub listed only `crs-4.31` on 2026-12-05, so an old
 version may be pulled once a new one ships, and a stale pin could then fail to install.
 
-The federation listener (7424) gets no CRS in this phase: 3c reviews it with
-`appsec-default` first, and ActivityPub bodies are user-written HTML, the worst case for
-CRS. Revisit after 3c.
+The federation listener (7424) got no CRS at first: 3c reviewed it with
+`appsec-default` alone, and ActivityPub bodies are user-written HTML, the worst case for
+CRS. Since 2026-12-19 it runs CRS out-of-band too, reviewed separately (see 3c); step 3
+below does not touch it.
 
 ### Step 1 — detection (written 2026-12-05)
 

@@ -139,9 +139,10 @@ in
           # the access log they would also feed CrowdSec's own HTTP scenarios.
           observability:
             accessLogs: false
-        # The observe-only listener for ingress's federation routes
-        # (crowdsec-waf-observe on ingress; acquis.d/appsec-federation.yaml). Same host,
-        # its own path: no new name, so no new certificate.
+        # The listener for ingress's federation routes (crowdsec-waf-observe on ingress;
+        # acquis.d/appsec-federation.yaml): observe-only in 3a, blocking virtual patches
+        # since 3c, names kept. Same host, its own path: no new name, so no new
+        # certificate.
         crowdsec-appsec-observe:
           rule: "Host(`appsec.${config.domains.main}`) && Path(`/observe`)"
           entryPoints:

@@ -3,8 +3,8 @@
 # crowdsec-appsec-ingress route in ../../default.nix. See docs/plans/crowdsec-appsec.md.
 #
 # Enforcing since Phase 3 (crowdsecurity/appsec-default: matching requests get a 403).
-# It observed from 2026-11-27 to 12-04 with snyssen/appsec-observe listed last; that
-# config now serves the federation listener (appsec-federation.yaml) instead.
+# It observed from 2026-11-27 to 12-04 with an allow-only config listed last
+# (snyssen/appsec-observe, since replaced by appsec-federation.yaml's own config).
 #
 # Phase 4, step 1: OWASP CRS in detection. crowdsecurity/crs-4.31 runs CRS out-of-band
 # only, so it never blocks or delays a request; each request over the anomaly threshold
