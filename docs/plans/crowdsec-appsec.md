@@ -6,7 +6,8 @@ routes, observe the federation paths; bans in 3b, federation review in 3c from
 review (step 2) from 2026-12-19. 3b's `CancelEvent()` check passed 2026-12-10; the
 alert history is capped at 5000, which CRS fills in hours, so alerts now go to Loki;
 3b's bans and the first two CRS exclusions written the same day (Phase 4 step 1
-findings and changes).
+findings and changes). Bans live since 2026-12-10 13:01 UTC. Step 2 started 2026-12-19
+with a third exclusion (CalDAV/CardDAV on Nextcloud); 3c not started yet.
 Phase 1 ran from 2026-11-27 13:50;
 Phase 2 was cut to one week (see its notes). Plugin v1.8.2 on ingress since
 2026-12-04 07:17 UTC (connection reuse, see the latency note in Phase 2).
@@ -430,7 +431,7 @@ AppSec matches lead to firewall bans of the source IP only once these hold:
       404, both matched on `7424/observe` (`vpatch-env-access`, `vpatch-git-config`: the
       listener's first virtual-patch hits), and neither produced an alert of any kind,
       nor a decision, for that IP. `CancelEvent()` drops the per-request alert as well.
-- [ ] Who the simulated bans would have hit is only scanners:
+- [x] Who the simulated bans would have hit is only scanners:
       `cscli alerts list -s crowdsecurity/appsec-vpatch --since 168h -l 0` (and
       `appsec-native`, `appsec-generic-test`) on apps-01, IPs checked like in Phase 2.
       74 `appsec-vpatch` alerts were recorded in week 1. On 2026-12-05 the latest 50
@@ -568,9 +569,10 @@ Check after deploy:
 - [x] Deployed 2026-12-10 11:32 UTC. The `*-config.conf` and `*-before.conf` "no file
       matched" warnings are gone (`*-after.conf` remains: no plugin has one), and no
       parse error mentions `snyssen-config.conf` or `nextcloud`.
-- [ ] Nextcloud desktop or mobile sync over the public route raises no CRS alert
-      (`cscli alerts list --since 1h`), where WebDAV requests (`PROPFIND`, …) would
-      otherwise score on 911100.
+- [x] ~~Nextcloud desktop or mobile sync over the public route raises no CRS alert.~~
+      Dropped 2026-12-19: nobody uses Nextcloud's file sync. Nine days of alerts show
+      no WebDAV file request (`/remote.php/dav/files/…`) at all; the only Nextcloud
+      false positive was CalDAV, which the plugin does not cover (step 2).
 
 #### Step 1 findings (2026-12-10)
 
@@ -643,9 +645,14 @@ Deployed 2026-12-10 13:01:18 UTC.
       ban.
 - [x] `920600` on ActivityPub: Meta fetched `/users/<id>` at 13:01:33-34 (200) with no
       CRS alert, where it raised ~2 a minute before.
-- [ ] argunix's webhook: no CRS alert at the next GitHub delivery.
+- [x] argunix's webhook: 281 `/webhook/github` lines in ingress's log from 2026-12-10
+      to 12-19, no CRS alert on that path. argunix's 1,892 CRS alerts are all scanners
+      (credential and config file probes, injection on `POST /`).
 - [x] The "sqlite is not using WAL mode" warning is gone from the new container's start.
-- [ ] First `appsec-vpatch` bans: scanners only (dashboard, Alert history row).
+- [x] First `appsec-vpatch` bans: scanners only. 187 from 2026-12-10 to 12-19, all from
+      hosting and cloud ASes (Google Cloud 98, AWS 27, Cloudflare 12, DigitalOcean 9,
+      Tencent 9, …); 8 carried no AS name and were not looked up. About 1,600
+      enforced bans across all scenarios in the same period.
 
 The CrowdSec dashboard has an "Alert history (Loki)" row: alerts per scenario (CRS
 grouped as one family), enforced bans per scenario, top sources, CRS alerts per host,
@@ -673,6 +680,35 @@ removes it:
 
 Exit: a full week with only attacks among the CRS alerts on the routes that will block,
 and a reviewed list of the out-of-band alerts from `experimental-no-user-agent`.
+
+#### First review (2026-12-19, alerts from 2026-12-10 13:01)
+
+About 40,000 CRS alerts in nine days, from Loki. By host: `snyssen.be` 3,404,
+`bigdouf.team` 2,308, `element` 2,202, `dnd` 2,137, `argunix` 1,892, `pdf` 1,749,
+`location` 1,742, … down to `matrix` 26. Sampled per host, they are scanners:
+file probes (`.env*`, `.git/config`, cloud and IDE credential files, `phpinfo.php`)
+and injection payloads on `POST /`. `social` fell to 341 after 9900020.
+
+- **False positive: CalDAV writes on Nextcloud** (12 alerts, all `PUT
+  /remote.php/dav/calendars/…/*.ics`): 11 from iOS's calendar (`dataaccessd`), 1 from
+  DAVx5 on Android, from residential addresses (the home one included). CRS parses
+  the iCalendar body as form arguments and flags its CRLF line endings: `921120`
+  (response splitting) and `921150` (header injection), score 5-10. Blocking in-band
+  would refuse calendar edits from phones. Exclusion 9900040 (`snyssen-before.conf`):
+  those two rules off for `PUT` under `/remote.php/dav/calendars/` and
+  `addressbooks/` on `cloud` (CardDAV has the same body format, no alert yet). Tested
+  against Coraza v3.3 with stand-ins: excluded there, still matched for `POST`, for
+  `/remote.php/dav/files/` and on other hosts, and other rules still apply to the
+  calendar body.
+
+Check after deploy:
+
+- [ ] No `921120`/`921150` alert on `/remote.php/dav/` after the next calendar edit
+      from a phone.
+
+Still to review before the exit week starts: `experimental-no-user-agent`, and the
+hosts with the fewest alerts (`recipes`, `peertube`, `matrix`), where a real client
+stands out more easily than among the scanners.
 
 ### Step 3 — block
 
