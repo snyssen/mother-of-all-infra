@@ -1,5 +1,10 @@
 source: loki
 url: http://loki:3100
+# Loki answers /ready only once its ingester has joined the ring, ~15 s or more after
+# a restart; CrowdSec's default 10 s wait then kills the whole process ("loki is not
+# ready"), and the fail-closed WAF on ingress refuses public requests until it is
+# back. Each source waits in its own goroutine: AppSec and the LAPI start anyway.
+wait_for_ready: 5m
 query: |
   {job="containerlogs",compose_service="authelia"}
 labels:
