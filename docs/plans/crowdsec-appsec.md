@@ -545,8 +545,16 @@ quoted in posts and messages will match RCE and LFI rules too.
 
 Check after deploy:
 
-- [ ] CrowdSec's log: `Appsec listening on 0.0.0.0:7424` with CRS's out-of-band rules
+Deployed 2026-12-19 10:51:50 UTC.
+
+- [x] CrowdSec's log: `Appsec listening on 0.0.0.0:7424` with CRS's out-of-band rules
       loaded (`Loaded 3 outofband rules`, as on 7423), no hook or config error.
+      `snyssen/appsec-federation` loaded as a local item; 7424 inspects ~51 requests
+      a minute, the federation rate. The first start (10:51:25) died on "loki is not
+      ready" (its Loki acquisition sources, Loki busy with the same deploy) and the
+      container's restart brought it up 25 s later: seen before on 2026-12-11 and
+      12-12, unrelated to this change, but each time the fail-closed `crowdsec-waf`
+      refuses public requests until CrowdSec is back.
 - [ ] Federation flows: `matrix-waf-observe` 200s, `social-waf-observe` 202s,
       `peertube-waf-observe` 204s, at the usual rates; no 403 from the WAF on them.
 - [ ] CRS alerts with `target_fqdn` `matrix`, `social` or `peertube` on federation paths
