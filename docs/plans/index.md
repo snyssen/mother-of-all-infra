@@ -29,9 +29,6 @@ an obsolete banner.
   SOPS files to a private repo mounted as a submodule, re-encrypting them to PQ-only age
   recipients still derived from the SSH host keys, and rotating the long-lived secrets
   left in public history. Not started.
-- **[Data retention](retention.md)** — inventory of every store that grows on its own
-  (logs, metrics, recordings, caches, backups), what already has a retention policy, and
-  the policy to add where none exists. Inventory done.
 - **[Recursive DNS on ingress](dns-recursion-ingress.md)** — replacing Technitium's
   Cloudflare forwarder (gone for Belgium on 2027-01-02) with Unbound recursing on the
   Gandi VPS, reached over DoT in the tailnet, so neither the ISP nor a public resolver

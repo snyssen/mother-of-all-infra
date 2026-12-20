@@ -16,6 +16,11 @@
   to qBittorrent, decluttarr and qbit_manage for the torrent lifecycle, Configarr for
   the \*arr settings, and the truncated-music investigation (closed 2026-12-18). The
   stack as it is: [Streaming](../services/streaming.md).
+- **[Data retention](retention.md)** — the inventory of every store that grows on its
+  own, and the retention policy given to each: Loki, Prometheus's size cap, Synapse
+  remote and bridged media, the binary cache, ingress's Traefik logs, backup depth
+  (closed 2026-12-20). The one step left, forgetting the last autorestic snapshots, is in
+  [Backups](../operations/backups.md#forgetting-old-snapshots-by-hand).
 
 A plan from [Plans](../plans/index.md) that has been carried out lands here if its
 record is worth keeping; otherwise it is deleted.

@@ -1,6 +1,16 @@
 # Data retention — plan
 
-Status: **Inventory done 2026-12-10. Steps 1–3 and 5 done, step 4 deferred, steps 6 and 7 ready to deploy on apps-01 (2026-12-11).**
+> [!WARNING]
+> **Obsolete — kept for history.** This plan is carried out and closed. It records why
+> each store has the retention it has, as it was decided; the code is authoritative for
+> the current values. Do not follow it as instructions.
+
+Status: **Closed 2026-12-20.** Inventory done 2026-12-10. Steps 1–3 and 5–7 done
+2026-12-11, step 4 done 2026-12-17 as part of the
+[streaming stack overhaul](streaming-overhaul.md). Step 8 can't run before 2027-05-23
+and moved to [Backups](../operations/backups.md#forgetting-old-snapshots-by-hand).
+Step 9 and the open questions were left as they are (see
+[Not done, on purpose](#not-done-on-purpose)).
 
 ## Goal
 
@@ -452,7 +462,7 @@ torrent whose data is hardlinked into the library costs no extra space, so seedi
 free. The torrent client therefore keeps no seed ratio or idle limit, and *Remove
 Completed* stays off in the \*arr apps.
 
-**Implementation moved to the [streaming stack overhaul](../archive/streaming-overhaul.md)**,
+**Implementation moved to the [streaming stack overhaul](streaming-overhaul.md)**,
 done 2026-12-17: the client moved from Transmission to qBittorrent, and qbit_manage
 applies this policy, with a 14-day grace period for torrents whose media is gone. See
 [Streaming](../services/streaming.md#the-torrent-lifecycle).
@@ -476,25 +486,37 @@ Each step is independent and can be reverted. Ordered by space at stake, then by
    Then **Discord media after 6 months**: a weekly cleanup through the admin API, see
    [Synapse: bridged media](#synapse-bridged-media). *Done 2026-12-11: deployed and
    run (`compose/matrix/bridge-media-cleanup.nix`).*
-4. **Torrents**: see the [streaming stack overhaul](../archive/streaming-overhaul.md), phases 0 and 2.
+4. **Torrents**: see the [streaming stack overhaul](streaming-overhaul.md), phases 0 and 2.
    *Done 2026-12-17, as part of that plan: qbit_manage removes torrents 14 days after
    their media leaves the library.*
 5. **Garage lifecycle.** A new oneshot unit. *2026-12-11: `garage-lifecycle` in
    `compose/garage/default.nix` (90 days).*
 6. **Ingress Traefik logs to journald.** *2026-12-11: in `nix/modules/nixos/traefik.nix`,
    plus CrowdSec's `acquis.d/traefik-ingress.yaml`. ingress deployed and the acquisition
-   filter checked against the JSON lines; the apps-01 deploy and deleting
-   `/var/log/traefik` are pending.*
+   filter checked against the JSON lines. apps-01 deployed too; the old files under
+   `/var/log/traefik` on ingress are left to delete by hand.*
 7. **Prometheus size cap** (200 GB safety net). *2026-12-11: in
    `compose/monitoring/prometheus-config.nix`, with the time limit, both moved
    out of the deprecated flags. At the time the TSDB was 8.4 GB, on a
-   1.07 TB root filesystem with 695 GB free.*
+   1.07 TB root filesystem with 695 GB free. Deployed: Prometheus reports
+   the 200 GB limit (checked 2026-12-20).*
 8. Once Backrest has 6 months of history (2027-05-23): **forget the remaining autorestic
-   snapshots.**
+   snapshots.** *Moved to [Backups](../operations/backups.md#forgetting-old-snapshots-by-hand)
+   when the plan closed.*
 9. Optional: B2 bucket into Terraform; pinning the app defaults listed above.
 
-## Open questions
+## Not done, on purpose
+
+Left when the plan closed. Each is optional, and none is needed for a store to have a
+policy:
 
 - Loki: 90 days for everything, or shorter for the chatty streams (ingress access log,
-  container logs) and longer for the rest?
-- Synapse: 90 days for remote media, or as short as Sharkey's month?
+  container logs) and longer for the rest? Kept at 90 days.
+- Synapse: 90 days for remote media, or as short as Sharkey's month? Kept at 90 days.
+- Synapse `local_media_lifetime` as a long ceiling for every local file: undecided, not
+  set.
+- Excluding Synapse's `remote_content`/`remote_thumbnail` from the `matrix` backup plan.
+- The B2 bucket under Terraform.
+- Pinning the app defaults listed under
+  [Left to app defaults](#left-to-app-defaults-not-in-the-repo).
+- Old VM images on `/mnt/vmstore`.

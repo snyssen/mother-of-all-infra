@@ -349,6 +349,23 @@ Forgetting frees no space. The repository's scheduled prune reclaims it (see the
 above), or start one from the repository's page in Backrest. On B2 the freed data is
 then hidden for 30 days before it is deleted.
 
+**To do from 2027-05-23: forget the last autorestic snapshots.** Those older than
+6 months were forgotten on 2026-12-11 on both sides. The rest stay until Backrest's own
+history spans the same 6 months, which happens on 2027-05-23. From then on, Backrest's
+monthly snapshots cover the period and the autorestic ones can all go:
+
+```sh
+backrest-forget          --before 2026-11-24 --host snyssen.be --dry-run
+backrest-forget          --before 2026-11-24 --host snyssen.be
+backrest-forget-offsite  --before 2026-11-24 --host snyssen.be --dry-run
+backrest-forget-offsite  --before 2026-11-24 --host snyssen.be
+```
+
+Running it earlier cuts the B2 bill sooner, but restores then can't reach further back
+than Backrest's own history. Forgetting just before the 15th lets the monthly B2 prune
+pick it up right away. Once this is done, delete this paragraph. Background:
+[data retention](../archive/retention.md#autorestic-snapshots).
+
 ### Full disaster recovery: rebuilding `apps-01` from scratch
 
 > [!WARNING]

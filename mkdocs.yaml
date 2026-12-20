@@ -69,10 +69,10 @@ nav:
       - NixOS 26.11 and Backrest 1.15: plans/nixos-26.11-backrest-1.15.md
       - UniFi gateway and IoT VLAN: plans/unifi-gateway.md
       - Post-quantum SOPS: plans/sops-post-quantum.md
-      - Data retention: plans/retention.md
       - Recursive DNS on ingress: plans/dns-recursion-ingress.md
   - Archive:
       - archive/index.md
       - apps migration plan: archive/apps-migration-plan.md
       - Phase B cutover: archive/apps-migration-phase-b.md
       - Streaming stack overhaul: archive/streaming-overhaul.md
+      - Data retention: archive/retention.md

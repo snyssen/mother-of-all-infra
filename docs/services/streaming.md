@@ -93,7 +93,7 @@ recycle bins are off.
 
 ## The torrent lifecycle
 
-The policy, from the [data retention plan](../plans/retention.md#torrents): **seed while
+The policy, from the [data retention plan](../archive/retention.md#torrents): **seed while
 the media is in the library, remove the torrent with its data once it isn't.**
 
 - **qBittorrent** has no seed ratio or idle limit, and *Remove Completed* is off in the

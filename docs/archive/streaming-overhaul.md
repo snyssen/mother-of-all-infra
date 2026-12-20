@@ -10,7 +10,7 @@ to qBittorrent, with qbit_manage and decluttarr, and no integrity tool. Phase 0 
 Lidarr no longer hardlinks music, the rest is unchanged. Phase 1 done. Phase 2 done
 2026-12-17: qBittorrent live, decluttarr and qbit_manage removing for real after five
 days of preview. Phase 3 (Configarr) done 2026-12-12. Phase 4 (Exportarr) dropped
-2026-12-18. Grew out of the [data retention plan](../plans/retention.md#torrents), which
+2026-12-18. Grew out of the [data retention plan](retention.md#torrents), which
 handed its torrent policy over to this one.
 
 ## Goal
@@ -222,7 +222,7 @@ Two checks:
 - **Compare with the backups.** `music` is backed up on-site and off-site. A snapshot
   from before the cutover (`ar:location:music`, host `snyssen.be`) holding the same track
   at a larger size points to the migration, and the fix is a restore, not a re-download.
-  Do this **before** the [retention plan](../plans/retention.md#autorestic-snapshots) forgets
+  Do this **before** the [retention plan](retention.md#autorestic-snapshots) forgets
   the pre-cutover snapshots.
 - **Scan the music library once**: `flac -t` for FLAC, and a full decode
   (`ffmpeg -v error -i <file> -f null -`) for everything else, comparing the duration
