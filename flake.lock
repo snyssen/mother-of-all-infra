@@ -138,16 +138,16 @@
     "crowdsec-bouncer-traefik-plugin": {
       "flake": false,
       "locked": {
-        "lastModified": 1796799078,
-        "narHash": "sha256-saSVmG7XOgnpTibVWuU7eWJVZdGBH2HxPnhNZM+LWoI=",
+        "lastModified": 1797489385,
+        "narHash": "sha256-aBviQIkPVn1jL4Un16xxcfGml6Da/3FAaBOlNJTsZBU=",
         "owner": "maxlerebourg",
         "repo": "crowdsec-bouncer-traefik-plugin",
-        "rev": "260caf88f0a70d74b3503678560c77f60f8c3b82",
+        "rev": "b520a677295f91e132c537ed3fad551465acebe0",
         "type": "github"
       },
       "original": {
         "owner": "maxlerebourg",
-        "ref": "v1.8.4",
+        "ref": "v1.8.5",
         "repo": "crowdsec-bouncer-traefik-plugin",
         "type": "github"
       }

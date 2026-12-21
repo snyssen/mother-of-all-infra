@@ -9,7 +9,7 @@
 # once this host *is* matrix.snyssen.be — see `live` there for why.
 services:
   synapse:
-    image: matrixdotorg/synapse:v1.167.0@sha256:f71842bcef5d2b5e233944500f60ac1e11220425dccb125f8e1212ec25e3138a
+    image: matrixdotorg/synapse:v1.167.1@sha256:7349ce7195d8154b9aa1ba683cbae695d94b8eae172819bd3b372b94f2eb0550
     restart: unless-stopped
     environment:
       SYNAPSE_CONFIG_PATH: /data/homeserver.yaml
@@ -47,7 +47,7 @@ services:
       - db
 
   element:
-    image: vectorim/element-web:v1.12.37@sha256:c2b5003ba626200e03064a1d4abbd8328e332a7352f125956fe57f085709ab8a
+    image: vectorim/element-web:v1.12.38@sha256:12705b22eedb9345ea42b882e6296730b4c335e4dc02b7831ca2abeb79a9b99f
     restart: unless-stopped
     volumes:
       - ${ELEMENT_CONFIG_PATH}:/app/config.json:ro
