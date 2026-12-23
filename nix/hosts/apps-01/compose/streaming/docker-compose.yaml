@@ -130,7 +130,7 @@ services:
       - vpn
 
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:3.1.0@sha256:1aa1afd6c10534389d0659d61108d9a5a983dff0e7e03e39c93b53a64c2df0e0
+    image: lscr.io/linuxserver/prowlarr:3.2.1@sha256:e89b1e7cabe90c1764742170febaaf01bb8feb2e59c1bbcdb76a3db20fd33c3f
     restart: unless-stopped
     environment:
       - PUID=33
@@ -172,7 +172,7 @@ services:
       - vpn
 
   lidatube:
-    image: thewicklowwolf/lidatube:0.2.64@sha256:28cdaed17a0e6afd51757d2eaa6c82bde6cc9fb38eeadbe9c1160e5dd475062f
+    image: thewicklowwolf/lidatube:0.2.65@sha256:255602f71e7d1227985d21d3b762e8ed200ef6bc5fea0f8df86d776d8160c5e0
     restart: unless-stopped
     environment:
       - PUID=33
@@ -256,7 +256,7 @@ services:
       - audiomuse_redis_data:/data
 
   audiomuse_web:
-    image: ghcr.io/neptunehub/audiomuse-ai:3.8.3@sha256:5e0a0fb254e6966799d2cac12aeb1e2a2122ab497946db4d7bfc5bc5517b5d47
+    image: ghcr.io/neptunehub/audiomuse-ai:3.8.4@sha256:567ee9eef893c5fe1a3b9a56de1de117d7b50a4c767f55448d609cbfacaac2e4
     restart: unless-stopped
     networks:
       - web
@@ -278,7 +278,7 @@ services:
       - audiomuse_redis
 
   audiomuse_worker:
-    image: ghcr.io/neptunehub/audiomuse-ai:3.8.3@sha256:5e0a0fb254e6966799d2cac12aeb1e2a2122ab497946db4d7bfc5bc5517b5d47
+    image: ghcr.io/neptunehub/audiomuse-ai:3.8.4@sha256:567ee9eef893c5fe1a3b9a56de1de117d7b50a4c767f55448d609cbfacaac2e4
     restart: unless-stopped
     networks:
       - db
@@ -343,7 +343,7 @@ services:
   # `docker compose run --rm configarr`. Declared here rather than in Nix so Renovate
   # keeps its image up to date like the others.
   configarr:
-    image: ghcr.io/raydak-labs/configarr:1.43.0@sha256:dbd8ae0be2f5a4caaaa0299297f12008adb26aa1ae32f4adbb5bcf06f4dee040
+    image: ghcr.io/raydak-labs/configarr:1.43.1@sha256:748646823aa279fc2f8575917675670c96f896eb300569e7796471ad32856c48
     profiles:
       - configarr
     networks:
