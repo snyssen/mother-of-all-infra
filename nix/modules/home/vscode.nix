@@ -28,10 +28,9 @@ in
           # Take from same nixpkgs as vscode itself as versions need to be aligned
           versionAlignedExtensions =
             if cfg.useUnstable then
-              [
-                pkgs.unstable.vscode-extensions.github.copilot
-                pkgs.unstable.vscode-extensions.github.copilot-chat
-              ]
+              # nixpkgs-unstable dropped both on 2026-12-11: Copilot Chat now ships
+              # inside VS Code itself and the standalone Copilot extension is deprecated.
+              [ ]
             else
               [
                 pkgs.vscode-extensions.github.copilot
