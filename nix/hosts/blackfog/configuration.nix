@@ -180,6 +180,7 @@ in
         flake.modules.nixos.gaming
       ];
       gaming.extraPkgs = with pkgs; [ ckan ];
+      gaming.inputRemapper.enable = true;
       services.ollama.enable = lib.mkForce false;
       services.open-webui.enable = lib.mkForce false;
       stylix = with theming.gaming; {

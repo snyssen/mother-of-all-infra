@@ -41,6 +41,9 @@ in
         default = true;
       };
     };
+    inputRemapper = {
+      enable = lib.mkEnableOption "input-remapper, to remap and merge input devices (e.g. a split HOTAS) into one virtual gamepad";
+    };
     extraPkgs = lib.mkOption {
       type = lib.types.listOf lib.types.package;
       default = [ ];
@@ -50,6 +53,10 @@ in
   config = lib.mkIf cfg.enable {
     programs.gamemode.enable = true;
     programs.gamescope.enable = true;
+
+    # Presets are made per user in input-remapper-gtk and stored in
+    # ~/.config/input-remapper-2/; they are autoloaded at login.
+    services.input-remapper.enable = cfg.inputRemapper.enable;
 
     environment.systemPackages =
       with pkgs;
