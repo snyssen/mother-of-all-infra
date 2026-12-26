@@ -2,7 +2,7 @@
 # over unchanged and is Renovate's to bump.
 services:
   foundryvtt:
-    image: felddy/foundryvtt:13@sha256:41d518782f2fabbec887413c56da8ef8175c22fb5a75fde45382661443a8ae6b
+    image: felddy/foundryvtt:14@sha256:e3bc0f6e4b23ab0c1fac4926441b85afd3834268ec62dc643435241891d44cb8
     restart: unless-stopped
     volumes:
       # Worlds, modules, systems and the license — plus container_cache, where the
