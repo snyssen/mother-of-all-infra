@@ -18,10 +18,26 @@ in
       protontricks.enable = true;
     };
     environment = {
-      systemPackages = with pkgs; [
-        mangohud
-        protonup-ng
-      ];
+      systemPackages =
+        with pkgs;
+        [
+          mangohud
+          protonup-ng
+        ]
+        # COSMIC floats Steam by default: its built-in tiling exceptions contain
+        # (appid: "", titles: ["Steam"]), and as these are unanchored regexes that matches
+        # every window whose title contains "Steam". A custom exception with the same
+        # appid/title and `enabled: false` switches that default off (the Steam Guard/login
+        # dialog exception stays). Shipped as the system default of the custom list, so
+        # cosmic-comp reads it while the user has none of their own; one made in COSMIC
+        # Settings writes a user file that takes precedence over this one.
+        ++ lib.optional config.services.desktopManager.cosmic.enable (
+          writeTextDir "share/cosmic/com.system76.CosmicSettings.WindowRules/v1/tiling_exception_custom" ''
+            [
+                (appid: "", title: "Steam", enabled: false),
+            ]
+          ''
+        );
       # For using protonup
       # Simply run "protonup" in a terminal and it will install the latest ProtonGE and integrate it with Steam
       # Steam will keep the version up to date afterward
