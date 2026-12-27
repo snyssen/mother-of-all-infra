@@ -56,7 +56,13 @@ in
 
     # Presets are made per user in input-remapper-gtk and stored in
     # ~/.config/input-remapper-2/; they are autoloaded at login.
-    services.input-remapper.enable = cfg.inputRemapper.enable;
+    services.input-remapper = {
+      enable = cfg.inputRemapper.enable;
+      # Drop the patch once upstream handles joystick (HOTAS) axes; see the patch header.
+      package = pkgs.input-remapper.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./input-remapper-joystick-axes.patch ];
+      });
+    };
 
     environment.systemPackages =
       with pkgs;

@@ -1,0 +1,67 @@
+Input Remapper 2.2.1: make joystick axes (e.g. a HOTAS) usable.
+
+1. forward_to_ui_handler.py: the GUI recorder compared an offset from the axis
+   middle against the absolute trigger position calculate_trigger_point()
+   returns, so axes whose range starts at 0 (0..65535) never counted as moved
+   and could not be recorded.
+2. abs_util.py: ABS_Z/ABS_RZ were always taken for gamepad triggers resting at
+   their minimum. Only do so on devices with gamepad buttons; on joysticks they
+   are centred axes (a twist rudder), so axis-to-button mappings work both ways.
+
+--- a/inputremapper/gui/forward_to_ui_handler.py
++++ b/inputremapper/gui/forward_to_ui_handler.py
+@@ -95,7 +95,7 @@
+             # If within 30% (into each direction) of the mid_point, count as released
+             # A large threshold makes it significantly easier to not accidentally
+             # record both ABS_X and ABS_Y.
+-            if abs(event.value - mid_point) < threshold:
++            if abs(event.value - mid_point) < abs(threshold - mid_point):
+                 pressed = False
+
+             if event.value < mid_point:
+--- a/inputremapper/injection/mapping_handlers/abs_util.py
++++ b/inputremapper/injection/mapping_handlers/abs_util.py
+@@ -20,11 +20,31 @@
+ from typing import Tuple
+
+ import evdev
+-from evdev.ecodes import EV_ABS, ABS_GAS, ABS_BRAKE, ABS_Z, ABS_RZ
++from evdev.ecodes import (
++    EV_ABS,
++    EV_KEY,
++    ABS_GAS,
++    ABS_BRAKE,
++    ABS_Z,
++    ABS_RZ,
++    BTN_GAMEPAD,
++    BTN_THUMBR,
++)
+
+ from inputremapper.input_event import InputEvent
+
+
++def _has_gamepad_buttons(source: evdev.InputDevice) -> bool:
++    """Whether the device reports buttons in the gamepad range (BTN_SOUTH..BTN_THUMBR).
++
++    On gamepads ABS_Z/ABS_RZ are the analog triggers, resting at their minimum. On
++    joysticks they are usually centred axes such as a twist rudder; HID joysticks
++    report their buttons in the BTN_JOYSTICK range instead.
++    """
++    keys = source.capabilities(absinfo=False).get(EV_KEY) or []
++    return any(BTN_GAMEPAD <= key <= BTN_THUMBR for key in keys)
++
++
+ # TODO: potentially cache this function { cache_key_from_args: previous_result }
+ def calculate_trigger_point(
+     event: InputEvent,
+@@ -53,7 +73,9 @@
+             0,
+         )
+
+-    if event.code in [ABS_GAS, ABS_BRAKE, ABS_Z, ABS_RZ]:
++    if event.code in [ABS_GAS, ABS_BRAKE] or (
++        event.code in [ABS_Z, ABS_RZ] and _has_gamepad_buttons(source)
++    ):
+         threshold = abs_max * analog_threshold / 100
+         # For the L/R triggers, there is only one direction, and the resting
+         # position is the same as the min_abs.
