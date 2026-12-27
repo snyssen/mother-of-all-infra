@@ -56,6 +56,8 @@ in
     flake.modules.nixos.sunshine
     flake.modules.nixos.grafana-alloy
     flake.modules.nixos.ai
+
+    flake.modules.nixos.gaming
   ];
 
   disko =
@@ -174,21 +176,8 @@ in
     schemeName = lib.mkDefault scheme;
   };
 
-  specialisation = {
-    gaming.configuration = {
-      imports = [
-        flake.modules.nixos.gaming
-      ];
-      gaming.extraPkgs = with pkgs; [ ckan ];
-      gaming.inputRemapper.enable = true;
-      services.ollama.enable = lib.mkForce false;
-      services.open-webui.enable = lib.mkForce false;
-      stylix = with theming.gaming; {
-        wallpaper = wallpaper;
-        schemeName = scheme;
-      };
-    };
-  };
+  gaming.extraPkgs = with pkgs; [ ckan ];
+  gaming.inputRemapper.enable = true;
 
   docker.cadvisor.enable = true;
 
