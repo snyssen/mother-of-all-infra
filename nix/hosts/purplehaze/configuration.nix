@@ -49,6 +49,7 @@ in
     flake.modules.nixos.sunshine
     flake.modules.nixos.grafana-alloy
     flake.modules.nixos.ai
+    flake.modules.nixos.jellyfin
   ];
 
   sops.defaultSshKeys.mode = "user";
